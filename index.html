@@ -3,12 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>きみとき</title>
-  <!-- アプリアイコン & PWA対応メタタグ -->
+  <title>きみとき - 夫婦共有カレンダー</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
   <link rel="manifest" href="./manifest.json" />
-  <meta name="apple-mobile-web-app-title" content="きみとき" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF7F2" />
   <!-- キャッシュ防止（常に最新版のindex.htmlを読み込みやすくする） -->
@@ -17,10 +15,6 @@
   <meta http-equiv="Expires" content="0" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -33,232 +27,205 @@
       --accent-rose: #D98B99;
     }
     body {
-      font-family: 'Inter', 'Noto Sans JP', sans-serif;
       background-color: var(--bg-base);
       color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
-    }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .timeline-grid {
-      background-image: linear-gradient(to bottom, #F0E8DC 1px, transparent 1px);
-      background-size: 100% 60px;
-    }
-    .dragging-block {
-      opacity: 0.9;
-      transform: scale(1.03);
-      box-shadow: 0 10px 25px rgba(74, 63, 53, 0.22);
-      z-index: 50 !important;
-      transition: none !important;
     }
     .event-text-shadow {
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
     }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* タイムラインのグリッド背景 */
+    .timeline-grid {
+      background-image: linear-gradient(to bottom, #EFE7DC 1px, transparent 1px);
+      background-size: 100% 60px; /* 1時間 = 60px */
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col pb-20 md:pb-0 overflow-x-hidden">
+<body class="min-h-screen flex flex-col pb-20">
 
   <!-- ヘッダー -->
-  <header class="sticky top-0 z-30 bg-[#FFFDF9]/90 backdrop-blur-md border-b border-[#EAE1D5] px-4 py-2.5 flex items-center justify-between">
-    <div class="flex items-center gap-2.5">
-      <img src="./icon.svg" alt="きみとき" class="w-8 h-8 rounded-xl shadow-sm" />
+  <header class="sticky top-0 z-30 bg-[#FAF7F2]/95 backdrop-blur-sm border-b border-[#EAE1D5] px-4 py-2.5 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <img src="./icon.svg" alt="きみとき" class="w-8 h-8 rounded-lg shadow-sm" />
       <div>
-        <h1 class="text-base font-bold tracking-wide text-[#3D332B] leading-tight">きみとき</h1>
-        <p class="text-[11px] text-[#6B5D4F]">2人のカレンダー＆時間手帳</p>
+        <h1 class="text-base font-bold leading-tight tracking-tight">きみとき</h1>
+        <p class="text-[11px] text-[#6B5D4F] font-medium" id="syncStatus">Firebase未接続（デモ動作）</p>
       </div>
     </div>
     <div class="flex items-center gap-2">
-      <button onclick="shareToLine()" title="LINEで更新を知らせる" class="p-2 rounded-full bg-[#E8F3EA] text-[#3B8B4B] hover:opacity-80 transition">
+      <button onclick="openLineShare()" class="p-2 rounded-full bg-[#E8F3EA] text-[#3B8B4B] hover:opacity-80 transition" title="LINEで予定を共有">
         <i data-lucide="share-2" class="w-4 h-4"></i>
       </button>
     </div>
   </header>
 
   <!-- メインコンテンツ -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-3 py-3 md:px-6 md:py-5">
+  <main class="flex-1 w-full max-w-4xl mx-auto px-3 py-3">
 
-    <!-- 1. 月一覧ビュー -->
-    <section id="viewMonth" class="space-y-3">
-      <!-- カウントダウン横スクロールバー -->
-      <div id="countdownContainer" class="hidden">
-        <div class="flex items-center gap-1.5 text-xs font-semibold text-[#C86B7D] mb-1.5 px-1">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-          <span>楽しみな予定まで</span>
-        </div>
-        <div id="countdownList" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
-      </div>
+    <!-- ① 月間カレンダービュー -->
+    <section id="view-month" class="space-y-3">
+      <!-- ワクワク カウントダウン帯 -->
+      <div id="countdownBanner" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
 
-      <!-- 月ナビゲーション & シフトモード切替 -->
-      <div class="flex items-center justify-between bg-[#FFFDF9] rounded-2xl px-3 py-2 border border-[#EAE1D5] shadow-sm">
-        <div class="flex items-center gap-1">
-          <button onclick="changeMonth(-1)" class="p-1.5 rounded-xl hover:bg-[#F2ECE3] text-[#3D332B]">
-            <i data-lucide="chevron-left" class="w-5 h-5"></i>
-          </button>
+      <!-- 月ナビゲーション -->
+      <div class="flex items-center justify-between bg-[#FFFDF9] px-3 py-2 rounded-2xl border border-[#EAE1D5] shadow-sm">
+        <div class="flex items-center gap-2">
+          <button onclick="changeMonth(-1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
           <h2 id="monthTitle" class="text-base font-bold min-w-[110px] text-center"></h2>
-          <button onclick="changeMonth(1)" class="p-1.5 rounded-xl hover:bg-[#F2ECE3] text-[#3D332B]">
-            <i data-lucide="chevron-right" class="w-5 h-5"></i>
-          </button>
+          <button onclick="changeMonth(1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
         </div>
         <div class="flex items-center gap-1.5">
-          <button onclick="goToday()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#F2ECE3] text-[#3D332B] hover:opacity-80">今日</button>
-          <button id="btnToggleShiftMode" onclick="toggleShiftMode()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-[#EAE1D5] flex items-center gap-1 transition">
+          <button onclick="toggleShiftMode()" id="btnShiftMode" class="px-3 py-1.5 rounded-full text-xs font-semibold border border-[#EAE1D5] bg-[#FAF7F2] text-[#6B5D4F] flex items-center gap-1 transition">
             <i data-lucide="stamp" class="w-3.5 h-3.5"></i>
             <span>シフト入力</span>
           </button>
+          <button onclick="goToday()" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#F2ECE3] text-[#3D332B]">今日</button>
         </div>
       </div>
 
-      <!-- シフト入力パレット -->
-      <div id="shiftPalette" class="hidden bg-[#FFFDF9] rounded-2xl p-2.5 border border-[#D98B99]/40 shadow-sm">
-        <p class="text-[11px] text-[#6B5D4F] mb-2">シフトを選んでカレンダーの日付をタップすると連続登録できます</p>
+      <!-- シフト連続入力パレット -->
+      <div id="shiftPalette" class="hidden bg-[#FFFDF9] p-3 rounded-2xl border border-[#D98B99] shadow-sm space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-[#C96F80]">タップで連続入力中（もう一度押すと解除）</span>
+          <button onclick="toggleShiftMode()" class="text-xs text-[#6B5D4F] underline">閉じる</button>
+        </div>
         <div id="shiftPaletteButtons" class="flex flex-wrap gap-2"></div>
       </div>
 
-      <!-- カレンダーグリッド -->
-      <div class="bg-[#FFFDF9] rounded-2xl border border-[#EAE1D5] overflow-hidden shadow-sm">
-        <div class="grid grid-cols-7 text-center text-xs font-semibold border-b border-[#EAE1D5] bg-[#F7F2EA]">
-          <div class="py-2 text-[#C85A5A]">日</div>
-          <div class="py-2 text-[#4A3F35]">月</div>
-          <div class="py-2 text-[#4A3F35]">火</div>
-          <div class="py-2 text-[#4A3F35]">水</div>
-          <div class="py-2 text-[#4A3F35]">木</div>
-          <div class="py-2 text-[#4A3F35]">金</div>
-          <div class="py-2 text-[#5B7F9E]">土</div>
+      <!-- 曜日ヘッダー & カレンダー本体 -->
+      <div class="bg-[#FFFDF9] rounded-2xl border border-[#EAE1D5] shadow-sm overflow-hidden">
+        <div class="grid grid-cols-7 text-center text-xs font-bold border-b border-[#EAE1D5] py-2 bg-[#F7F1E8]">
+          <div class="text-[#C85A5A]">日</div>
+          <div>月</div><div>火</div><div>水</div><div>木</div><div>金</div>
+          <div class="text-[#567CA3]">土</div>
         </div>
-        <div id="monthGrid" class="grid grid-cols-7 w-full"></div>
+        <div id="calendarGrid" class="grid grid-cols-7"></div>
       </div>
-      <p class="text-xs text-center text-[#6B5D4F]">※ 日付を長押しするとその日の新規予定を追加できます</p>
+
+      <p class="text-[11px] text-[#6B5D4F] text-center">日付をタップでその日の予定リスト、長押しで新規予定を追加</p>
     </section>
 
-    <!-- 2. 1日バーチカルタイムラインビュー -->
-    <section id="viewDay" class="hidden">
-      <div class="flex flex-col md:flex-row gap-4">
-        <!-- タイムライン側 -->
-        <div class="flex-1 space-y-3">
-          <div class="flex items-center justify-between bg-[#FFFDF9] rounded-2xl px-3 py-2 border border-[#EAE1D5] shadow-sm">
-            <button onclick="changeDay(-1)" class="p-1.5 rounded-xl hover:bg-[#F2ECE3]">
-              <i data-lucide="chevron-left" class="w-5 h-5"></i>
-            </button>
-            <div class="text-center">
-              <h2 id="dayTitle" class="text-base font-bold"></h2>
-              <p class="text-[11px] text-[#6B5D4F]">長押しで予定追加・ブロック長押しで時間移動</p>
-            </div>
-            <button onclick="changeDay(1)" class="p-1.5 rounded-xl hover:bg-[#F2ECE3]">
-              <i data-lucide="chevron-right" class="w-5 h-5"></i>
-            </button>
-          </div>
+    <!-- ② 1日バーチカル・タイムラインビュー -->
+    <section id="view-day" class="hidden space-y-3">
+      <div class="flex items-center justify-between bg-[#FFFDF9] px-3 py-2 rounded-2xl border border-[#EAE1D5] shadow-sm">
+        <button onclick="changeDay(-1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+        <div class="text-center">
+          <h2 id="dayTitle" class="text-sm font-bold"></h2>
+          <p class="text-[11px] text-[#6B5D4F]">長押しで予定移動 ／ 空白長押しで追加</p>
+        </div>
+        <button onclick="changeDay(1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+      </div>
 
-          <div class="bg-[#FFFDF9] rounded-2xl border border-[#EAE1D5] shadow-sm overflow-y-auto max-h-[70vh] relative" id="timelineScroll">
-            <div id="timelineContainer" class="relative flex" style="height: 1440px;">
-              <!-- 時刻ラベル -->
-              <div id="timelineHours" class="w-12 shrink-0 border-r border-[#EAE1D5] bg-[#F7F2EA]/60 relative"></div>
-              <!-- 予定配置エリア -->
-              <div id="timelineArea" class="flex-1 relative timeline-grid"></div>
-            </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <!-- タイムライン -->
+        <div class="md:col-span-2 bg-[#FFFDF9] rounded-2xl border border-[#EAE1D5] shadow-sm overflow-y-auto max-h-[70vh] relative" id="timelineScroll">
+          <!-- 終日予定エリア（タイムライン上部） -->
+          <div id="timelineAllDayArea" class="hidden sticky top-0 z-20 bg-[#FAF7F2]/95 backdrop-blur-sm border-b border-[#EAE1D5] px-3 py-2 flex items-start gap-2">
+            <span class="text-[11px] font-bold text-[#6B5D4F] shrink-0 pt-1">終日</span>
+            <div id="timelineAllDayList" class="flex flex-wrap gap-1.5 flex-1"></div>
+          </div>
+          <div id="timelineContainer" class="relative flex" style="height: 1440px;">
+            <div id="timelineHours" class="w-12 shrink-0 border-r border-[#EAE1D5] bg-[#FAF7F2] relative"></div>
+            <div id="timelineArea" class="flex-1 relative timeline-grid"></div>
           </div>
         </div>
 
-        <!-- タブレット用 Inbox サイドペイン -->
-        <aside class="hidden md:block w-72 shrink-0 bg-[#FFFDF9] rounded-2xl border border-[#EAE1D5] p-3 shadow-sm h-fit">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-bold flex items-center gap-1.5">
+        <!-- サイドInbox（日時未定の候補） -->
+        <div class="bg-[#FFFDF9] rounded-2xl border border-[#EAE1D5] shadow-sm p-3 space-y-2 h-fit">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold flex items-center gap-1.5">
               <i data-lucide="inbox" class="w-4 h-4 text-[#D98B99]"></i>
-              <span>Inbox（未定）</span>
+              <span>予定候補 (Inbox)</span>
             </h3>
-            <button onclick="openEventModal({ isInbox: true })" class="text-xs px-2 py-1 rounded-lg bg-[#F2ECE3] font-semibold hover:opacity-80">+ 追加</button>
+            <button onclick="openEventModal({ isInbox: true })" class="text-[11px] px-2.5 py-1 rounded-full bg-[#F2ECE3] font-semibold">+ 追加</button>
           </div>
-          <div id="inboxListSide" class="space-y-2"></div>
-        </aside>
+          <p class="text-[11px] text-[#6B5D4F]">タップするとこの日の10:00に配置できます</p>
+          <div id="dayInboxList" class="space-y-1.5 max-h-60 overflow-y-auto"></div>
+        </div>
       </div>
     </section>
 
-    <!-- 3. Inboxビュー（スマホ向け） -->
-    <section id="viewInbox" class="hidden space-y-3">
-      <div class="flex items-center justify-between bg-[#FFFDF9] rounded-2xl px-4 py-3 border border-[#EAE1D5] shadow-sm">
+    <!-- ③ 候補Inboxビュー -->
+    <section id="view-inbox" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-base font-bold">Inbox（未定タスク）</h2>
-          <p class="text-xs text-[#6B5D4F]">タップして今日のタイムラインに配置できます</p>
+          <h2 class="text-base font-bold">行きたい所・やることリスト</h2>
+          <p class="text-xs text-[#6B5D4F]">日時未定の候補をメモしておき、決まったら日付を入れます</p>
         </div>
-        <button onclick="openEventModal({ isInbox: true })" class="px-3 py-1.5 rounded-xl bg-[#D98B99] text-white text-xs font-semibold shadow-sm">+ 追加</button>
+        <button onclick="openEventModal({ isInbox: true })" class="px-3 py-2 rounded-xl bg-[#D98B99] text-white text-xs font-bold shadow-sm">+ 候補を追加</button>
       </div>
-      <div id="inboxListMain" class="space-y-2.5"></div>
+      <div id="fullInboxList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
     </section>
 
-    <!-- 4. シフトマスタビュー -->
-    <section id="viewShift" class="hidden space-y-3">
-      <div class="flex items-center justify-between bg-[#FFFDF9] rounded-2xl px-4 py-3 border border-[#EAE1D5] shadow-sm">
-        <div>
-          <h2 class="text-base font-bold">シフトマスタ管理</h2>
-          <p class="text-xs text-[#6B5D4F]">色は設定の「テーマカラー：シフト」が自動反映されます</p>
+    <!-- ④ 設定・シフトマスタ・バックアップ -->
+    <section id="view-settings" class="hidden space-y-4">
+      <!-- Firebase接続・ログイン設定 -->
+      <div class="bg-[#FFFDF9] rounded-2xl p-4 border border-[#EAE1D5] shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4 text-[#3B8B4B]"></i>
+            <span>アカウント & クラウド同期</span>
+          </h2>
+          <span id="authBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-[#F2ECE3] text-[#6B5D4F] font-semibold">未ログイン</span>
         </div>
-        <button onclick="openShiftModal()" class="px-3 py-1.5 rounded-xl bg-[#D98B99] text-white text-xs font-semibold shadow-sm">+ 追加</button>
-      </div>
-      <div id="shiftMasterList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-    </section>
-
-    <!-- 5. 設定ビュー -->
-    <section id="viewSettings" class="hidden space-y-3">
-      <!-- Firebase ログイン・UID確認 -->
-      <div class="bg-[#FFFDF9] rounded-2xl p-4 border border-[#EAE1D5] shadow-sm space-y-3">
-        <h2 class="text-sm font-bold flex items-center gap-1.5">
-          <i data-lucide="user-check" class="w-4 h-4 text-[#D98B99]"></i>
-          <span>クラウド同期（Googleログイン）</span>
-        </h2>
-        <div id="authStatusText" class="text-xs text-[#6B5D4F]">未ログイン（現在はローカル試用モード）</div>
-        <div id="authUidRow" class="hidden flex items-center gap-2 bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]">
-          <span class="text-[11px] text-[#6B5D4F] shrink-0">UID:</span>
-          <code id="authUidText" class="text-[11px] text-[#3D332B] truncate flex-1"></code>
-          <button onclick="copyMyUid()" class="shrink-0 px-2 py-1 rounded-lg bg-[#EAE1D5] text-[11px] font-semibold">コピー</button>
+        <p class="text-[11px] text-[#6B5D4F]">ご夫婦の2つのGoogleアカウント（UID）だけを許可する安全設計です。</p>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnGoogleLogin" onclick="loginWithGoogle()" class="flex-1 py-2.5 rounded-xl bg-[#4A3F35] text-white text-xs font-bold flex items-center justify-center gap-2 hover:opacity-90 transition">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            <span>Googleでログイン</span>
+          </button>
+          <button id="btnLogout" onclick="logoutFirebase()" class="hidden px-4 py-2.5 rounded-xl bg-[#F2ECE3] text-[#4A3F35] text-xs font-semibold">ログアウト</button>
         </div>
-        <div class="flex gap-2">
-          <button id="btnGoogleLogin" onclick="loginWithGoogle()" class="flex-1 py-2 rounded-xl bg-[#4A3F35] text-white text-xs font-semibold">Googleでログイン</button>
-          <button id="btnGoogleLogout" onclick="logoutFirebase()" class="hidden flex-1 py-2 rounded-xl bg-[#F2ECE3] text-[#3D332B] text-xs font-semibold">ログアウト</button>
+        <div id="uidDisplayBox" class="hidden bg-[#FAF7F2] p-2.5 rounded-xl border border-[#EAE1D5] space-y-1">
+          <p class="text-[10px] text-[#6B5D4F] font-semibold">あなたのUID（Firestoreルール登録用）：</p>
+          <div class="flex items-center gap-2">
+            <code id="uidText" class="text-[11px] font-mono bg-white px-2 py-1 rounded border border-[#EAE1D5] flex-1 truncate"></code>
+            <button onclick="copyUid()" class="px-2.5 py-1 rounded-lg bg-[#D98B99] text-white text-[10px] font-bold shrink-0">コピー</button>
+          </div>
         </div>
       </div>
 
-      <!-- カラーカスタマイズ -->
+      <!-- テーマカラー設定 -->
       <div class="bg-[#FFFDF9] rounded-2xl p-4 border border-[#EAE1D5] shadow-sm space-y-3">
         <h2 class="text-sm font-bold flex items-center gap-1.5">
           <i data-lucide="palette" class="w-4 h-4 text-[#D98B99]"></i>
           <span>テーマカラー設定</span>
         </h2>
-        <div class="grid grid-cols-2 gap-3 text-xs font-medium">
-          <label class="flex items-center justify-between bg-[#FAF7F2] p-2.5 rounded-xl border border-[#EAE1D5]">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-medium">
+          <label class="flex items-center justify-between bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]">
             <span>夫の予定</span>
-            <input type="color" id="cfgColorHusband" onchange="updateThemeColor('husband', this.value)" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
+            <input type="color" id="colorHusband" onchange="updateThemeColor('husband', this.value)" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
           </label>
-          <label class="flex items-center justify-between bg-[#FAF7F2] p-2.5 rounded-xl border border-[#EAE1D5]">
+          <label class="flex items-center justify-between bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]">
             <span>妻の予定</span>
-            <input type="color" id="cfgColorWife" onchange="updateThemeColor('wife', this.value)" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
+            <input type="color" id="colorWife" onchange="updateThemeColor('wife', this.value)" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
           </label>
-          <label class="flex items-center justify-between bg-[#FAF7F2] p-2.5 rounded-xl border border-[#EAE1D5]">
+          <label class="flex items-center justify-between bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]">
             <span>2人の予定</span>
-            <input type="color" id="cfgColorShared" onchange="updateThemeColor('shared', this.value)" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
+            <input type="color" id="colorShared" onchange="updateThemeColor('shared', this.value)" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
           </label>
-          <label class="flex items-center justify-between bg-[#FAF7F2] p-2.5 rounded-xl border border-[#EAE1D5]">
+          <label class="flex items-center justify-between bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]">
             <span>シフト</span>
-            <input type="color" id="cfgColorShift" onchange="updateThemeColor('shift', this.value)" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
+            <input type="color" id="colorShift" onchange="updateThemeColor('shift', this.value)" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
           </label>
         </div>
       </div>
 
-      <!-- データ状況 -->
-      <div class="bg-[#FFFDF9] rounded-2xl p-4 border border-[#EAE1D5] shadow-sm space-y-2">
-        <h2 class="text-sm font-bold flex items-center gap-1.5">
-          <i data-lucide="shield-check" class="w-4 h-4 text-[#7BA58B]"></i>
-          <span>プライバシー・表示状況</span>
-        </h2>
-        <div class="grid grid-cols-2 gap-2 text-xs">
-          <div class="bg-[#FAF7F2] p-2.5 rounded-xl border border-[#EAE1D5]">
-            <p class="text-[#6B5D4F]">夫の画面</p>
-            <p id="statHusbandCount" class="font-bold mt-0.5">-</p>
-          </div>
-          <div class="bg-[#FAF7F2] p-2.5 rounded-xl border border-[#EAE1D5]">
-            <p class="text-[#6B5D4F]">妻の画面</p>
-            <p id="statWifeCount" class="font-bold mt-0.5">-</p>
-          </div>
+      <!-- シフトマスタ設定 -->
+      <div class="bg-[#FFFDF9] rounded-2xl p-4 border border-[#EAE1D5] shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold flex items-center gap-1.5">
+            <i data-lucide="stamp" class="w-4 h-4 text-[#8C7AB8]"></i>
+            <span>シフトマスタ管理</span>
+          </h2>
+          <button onclick="openShiftModal()" class="text-xs px-3 py-1 rounded-full bg-[#F2ECE3] font-semibold">+ 追加</button>
         </div>
+        <p class="text-[11px] text-[#6B5D4F]">シフトの表示色は、上のテーマカラー「シフト」に自動で統一されます。</p>
+        <div id="shiftMasterList" class="space-y-2"></div>
       </div>
 
       <!-- バックアップ・復元 -->
@@ -272,7 +239,7 @@
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
             <span>バックアップ出力</span>
           </button>
-          <label class="flex-1 px-3 py-2 rounded-xl bg-[#F2ECE3] text-[#3D332B] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+          <label class="flex-1 px-3 py-2 rounded-xl bg-[#F2ECE3] text-[#4A3F35] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
             <i data-lucide="upload" class="w-3.5 h-3.5"></i>
             <span>JSONから復元</span>
             <input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden" />
@@ -286,8 +253,8 @@
           <i data-lucide="refresh-cw" class="w-4 h-4 text-[#D98B99]"></i>
           <span>アプリの更新</span>
         </h2>
-        <p class="text-xs text-[#6B5D4F]">新しい変更が反映されないときに押すと、ログアウトせずに最新版を再読み込みします。</p>
-        <button onclick="forceReloadApp()" class="w-full py-2 rounded-xl bg-[#F2ECE3] text-[#3D332B] text-xs font-semibold flex items-center justify-center gap-1.5 hover:opacity-80">
+        <p class="text-[11px] text-[#6B5D4F]">新しい変更が反映されないときに押すと、ログアウトせずに最新版を再読み込みします。</p>
+        <button onclick="forceReloadApp()" class="w-full py-2 rounded-xl bg-[#F2ECE3] text-[#4A3F35] text-xs font-semibold flex items-center justify-center gap-1.5 hover:opacity-80">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           <span>最新版に更新する</span>
         </button>
@@ -295,70 +262,85 @@
     </section>
   </main>
 
-  <!-- 新規予定追加 FAB -->
-  <button onclick="openEventModal({ date: state.selectedDate })" class="fixed right-4 bottom-20 md:bottom-6 w-12 h-12 rounded-full bg-[#D98B99] text-white shadow-lg flex items-center justify-center hover:scale-105 transition z-30">
-    <i data-lucide="plus" class="w-6 h-6"></i>
-  </button>
-
-  <!-- 下部タブバー -->
-  <nav class="fixed bottom-0 inset-x-0 bg-[#FFFDF9]/95 backdrop-blur-md border-t border-[#EAE1D5] flex justify-around py-1.5 z-40 md:top-0 md:bottom-auto md:hidden">
-    <button onclick="switchTab('month')" data-tab="month" class="tab-btn flex flex-col items-center gap-0.5 text-[11px] font-semibold px-3 py-1">
-      <i data-lucide="calendar" class="w-5 h-5"></i><span>月</span>
+  <!-- ボトムナビゲーション -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-[#FFFDF9]/95 backdrop-blur-sm border-t border-[#EAE1D5] flex justify-around py-2 px-2">
+    <button onclick="switchTab('month')" data-tab="month" class="nav-btn flex flex-col items-center gap-0.5 text-[11px] font-semibold px-3 py-1 rounded-xl">
+      <i data-lucide="calendar-days" class="w-5 h-5"></i><span>月</span>
     </button>
-    <button onclick="switchTab('day')" data-tab="day" class="tab-btn flex flex-col items-center gap-0.5 text-[11px] font-semibold px-3 py-1">
+    <button onclick="switchTab('day')" data-tab="day" class="nav-btn flex flex-col items-center gap-0.5 text-[11px] font-semibold px-3 py-1 rounded-xl">
       <i data-lucide="clock" class="w-5 h-5"></i><span>1日</span>
     </button>
-    <button onclick="switchTab('inbox')" data-tab="inbox" class="tab-btn flex flex-col items-center gap-0.5 text-[11px] font-semibold px-3 py-1">
-      <i data-lucide="inbox" class="w-5 h-5"></i><span>Inbox</span>
+    <button onclick="openEventModal()" class="flex flex-col items-center justify-center -mt-5 w-12 h-12 rounded-full bg-[#D98B99] text-white shadow-md hover:opacity-90 transition">
+      <i data-lucide="plus" class="w-6 h-6"></i>
     </button>
-    <button onclick="switchTab('shift')" data-tab="shift" class="tab-btn flex flex-col items-center gap-0.5 text-[11px] font-semibold px-3 py-1">
-      <i data-lucide="stamp" class="w-5 h-5"></i><span>シフト</span>
+    <button onclick="switchTab('inbox')" data-tab="inbox" class="nav-btn flex flex-col items-center gap-0.5 text-[11px] font-semibold px-3 py-1 rounded-xl">
+      <i data-lucide="inbox" class="w-5 h-5"></i><span>候補</span>
     </button>
-    <button onclick="switchTab('settings')" data-tab="settings" class="tab-btn flex flex-col items-center gap-0.5 text-[11px] font-semibold px-3 py-1">
+    <button onclick="switchTab('settings')" data-tab="settings" class="nav-btn flex flex-col items-center gap-0.5 text-[11px] font-semibold px-3 py-1 rounded-xl">
       <i data-lucide="settings" class="w-5 h-5"></i><span>設定</span>
     </button>
   </nav>
 
-  <!-- PC/タブレット用ナビ（ヘッダー下に配置） -->
-  <div class="hidden md:flex justify-center gap-2 py-2 bg-[#FFFDF9] border-b border-[#EAE1D5]">
-    <button onclick="switchTab('month')" data-tab="month" class="tab-btn px-4 py-1.5 rounded-full text-xs font-semibold transition">月一覧</button>
-    <button onclick="switchTab('day')" data-tab="day" class="tab-btn px-4 py-1.5 rounded-full text-xs font-semibold transition">1日タイムライン</button>
-    <button onclick="switchTab('inbox')" data-tab="inbox" class="tab-btn px-4 py-1.5 rounded-full text-xs font-semibold transition">Inbox</button>
-    <button onclick="switchTab('shift')" data-tab="shift" class="tab-btn px-4 py-1.5 rounded-full text-xs font-semibold transition">シフトマスタ</button>
-    <button onclick="switchTab('settings')" data-tab="settings" class="tab-btn px-4 py-1.5 rounded-full text-xs font-semibold transition">設定</button>
+  <!-- 日別予定リストモーダル（月表示の日付タップで表示） -->
+  <div id="dayListModal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target === this) closeDayListModal()">
+    <div class="bg-[#FFFDF9] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-xl space-y-3 max-h-[82vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <h3 id="dayListTitle" class="text-base font-bold text-[#3D332B]"></h3>
+        <button onclick="closeDayListModal()" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="dayListItems" class="space-y-2 overflow-y-auto flex-1 py-1"></div>
+      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-[#EAE1D5]">
+        <button onclick="closeDayListModal(); switchTab('day');" class="py-2.5 rounded-xl bg-[#F2ECE3] text-[#3D332B] text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-80">
+          <i data-lucide="clock" class="w-4 h-4"></i>
+          <span>タイムラインで見る</span>
+        </button>
+        <button onclick="closeDayListModal(); openEventModal({ date: state.selectedDate });" class="py-2.5 rounded-xl bg-[#D98B99] text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-90">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>予定を追加</span>
+        </button>
+      </div>
+    </div>
   </div>
 
-  <!-- 予定作成・編集モーダル -->
-  <div id="eventModal" class="hidden fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-[#FFFDF9] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3 max-h-[90vh] overflow-y-auto shadow-xl">
+  <!-- 予定追加・編集モーダル -->
+  <div id="eventModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#FFFDF9] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-xl space-y-3 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 id="eventModalTitle" class="text-base font-bold">予定を追加</h3>
         <button onclick="closeEventModal()" class="p-1 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <input type="hidden" id="evId" />
-      <input type="text" id="evTitle" placeholder="タイトル（例：🎤推しライブ、歯医者）" class="w-full px-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-sm focus:outline-none focus:border-[#D98B99]" />
+      <input type="text" id="evTitle" placeholder="タイトル（例：温泉旅行、病院）" class="w-full px-3 py-2.5 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-sm focus:outline-none focus:border-[#D98B99]" />
 
-      <div class="flex items-center justify-between bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]">
-        <span class="text-xs font-semibold">相手と共有する</span>
-        <input type="checkbox" id="evShared" onchange="syncModalDefaultColor()" class="w-4 h-4 accent-[#D98B99]" />
+      <div class="flex flex-wrap gap-3 text-xs font-medium">
+        <label class="flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" id="evShared" onchange="syncModalDefaultColor()" class="accent-[#7FB086] w-4 h-4" />
+          <span>相手と共有する</span>
+        </label>
+        <label class="flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" id="evCountdown" class="accent-[#E2B47A] w-4 h-4" />
+          <span>ワクワクにピン留め</span>
+        </label>
+        <label class="flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" id="evIsInbox" onchange="toggleInboxFields()" class="accent-[#D98B99] w-4 h-4" />
+          <span>日時未定（候補）</span>
+        </label>
       </div>
 
-      <div class="flex items-center justify-between bg-[#FFF4F6] px-3 py-2 rounded-xl border border-[#F2D5DC]">
-        <span class="text-xs font-semibold text-[#C86B7D]">✨ カウントダウン（楽しみな予定）</span>
-        <input type="checkbox" id="evCountdown" class="w-4 h-4 accent-[#D98B99]" />
+      <div id="evDateTimeFields" class="space-y-2">
+        <div class="flex items-center gap-2">
+          <input type="date" id="evDate" class="flex-1 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
+          <button type="button" id="btnToggleAllDay" onclick="toggleAllDayButton()" class="px-3 py-2 rounded-xl border border-[#EAE1D5] bg-[#FAF7F2] text-[#3D332B] text-xs font-bold shrink-0 transition">
+            終日
+          </button>
+        </div>
+        <div id="evTimeInputs" class="grid grid-cols-3 gap-2">
+          <input type="time" id="evStart" class="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
+          <span class="flex items-center justify-center text-xs text-[#6B5D4F]">〜</span>
+          <input type="time" id="evEnd" class="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
+        </div>
       </div>
-
-      <div class="flex items-center justify-between bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]">
-        <span class="text-xs font-semibold">Inbox（日付未定）にする</span>
-        <input type="checkbox" id="evIsInbox" onchange="toggleInboxFields()" class="w-4 h-4 accent-[#D98B99]" />
-      </div>
-
-      <div id="evDateTimeFields" class="grid grid-cols-3 gap-2">
-        <input type="date" id="evDate" class="col-span-3 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
-        <input type="time" id="evStart" class="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
-        <span class="flex items-center justify-center text-xs text-[#6B5D4F]">〜</span>
-        <input type="time" id="evEnd" class="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
-      </div>
+      <input type="checkbox" id="evIsAllDay" class="hidden" />
 
       <div class="space-y-2 bg-[#FAF7F2] px-3 py-2.5 rounded-xl border border-[#EAE1D5]">
         <div class="flex items-center justify-between text-xs font-semibold">
@@ -373,96 +355,46 @@
         </div>
       </div>
 
-      <textarea id="evMemo" rows="2" placeholder="メモ（持ち物・URL・場所など）" class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs focus:outline-none focus:border-[#D98B99]"></textarea>
+      <textarea id="evMemo" rows="2" placeholder="メモ・場所・URLなど" class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs focus:outline-none focus:border-[#D98B99]"></textarea>
 
       <div class="flex gap-2 pt-1">
-        <button id="btnDeleteEvent" onclick="deleteEvent()" class="hidden px-3 py-2.5 rounded-xl bg-[#FDECEC] text-[#C84B4B] text-xs font-semibold">削除</button>
+        <button id="btnDeleteEvent" onclick="deleteCurrentEvent()" class="hidden px-4 py-2.5 rounded-xl bg-[#FCEAEA] text-[#C85A5A] text-xs font-bold">削除</button>
         <button onclick="saveEvent()" class="flex-1 py-2.5 rounded-xl bg-[#D98B99] text-white text-sm font-bold shadow-sm">保存する</button>
       </div>
     </div>
   </div>
 
-  <!-- 日別予定リストモーダル（月表示の日付タップで表示） -->
-  <div id="dayListModal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target === this) closeDayListModal()">
-    <div class="bg-[#FFFDF9] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3 max-h-[82vh] flex flex-col shadow-xl">
-      <div class="flex items-center justify-between shrink-0">
-        <div>
-          <h3 id="dayListTitle" class="text-base font-bold text-[#3D332B]"></h3>
-          <p class="text-[11px] text-[#6B5D4F]">タップして予定を編集できます</p>
-        </div>
-        <button onclick="closeDayListModal()" class="p-1.5 rounded-full hover:bg-[#F2ECE3] text-[#3D332B]">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+  <!-- シフトマスタ追加モーダル（色はテーマカラー「シフト」に統一） -->
+  <div id="shiftModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-[#FFFDF9] w-full max-w-xs rounded-3xl p-5 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">シフトスタンプを追加</h3>
+        <button onclick="closeShiftModal()" class="p-1 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
-
-      <div id="dayListItems" class="space-y-2 overflow-y-auto flex-1 pr-0.5 min-h-[120px]"></div>
-
-      <div class="flex gap-2 pt-2 border-t border-[#EAE1D5] shrink-0">
-        <button onclick="goToTimelineFromList()" class="flex-1 py-2.5 rounded-xl bg-[#F2ECE3] text-[#3D332B] text-xs font-bold flex items-center justify-center gap-1.5 hover:opacity-80">
-          <i data-lucide="clock" class="w-4 h-4"></i>
-          <span>タイムラインで見る</span>
-        </button>
-        <button onclick="addEventFromDayList()" class="flex-1 py-2.5 rounded-xl bg-[#D98B99] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm">
-          <i data-lucide="plus" class="w-4 h-4"></i>
-          <span>予定を追加</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- シフトマスタ追加モーダル（色はテーマカラー「シフト」を使用） -->
-  <div id="shiftModal" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-    <div class="bg-[#FFFDF9] w-full max-w-xs rounded-3xl p-5 space-y-3 shadow-xl">
-      <h3 class="text-base font-bold">シフト種別を追加</h3>
-      <input type="text" id="shName" placeholder="名前（例：早2、遅5、公休）" class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-sm" />
+      <input type="text" id="shName" placeholder="表示名（例：早番、夜勤、休）" class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
       <div class="grid grid-cols-2 gap-2">
         <input type="time" id="shStart" value="08:30" class="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
-        <input type="time" id="shEnd" value="17:00" class="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
+        <input type="time" id="shEnd" value="17:30" class="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
       </div>
-      <p class="text-[11px] text-[#6B5D4F]">※ 色は設定の「テーマカラー：シフト」が自動適用されます</p>
-      <div class="flex gap-2 pt-1">
-        <button onclick="document.getElementById('shiftModal').classList.add('hidden')" class="flex-1 py-2 rounded-xl bg-[#F2ECE3] text-xs font-semibold">キャンセル</button>
-        <button onclick="saveShiftTemplate()" class="flex-1 py-2 rounded-xl bg-[#D98B99] text-white text-xs font-bold">保存</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- カスタム確認ダイアログ -->
-  <div id="confirmModal" class="hidden fixed inset-0 bg-black/40 z-[60] flex items-center justify-center p-4">
-    <div class="bg-[#FFFDF9] w-full max-w-xs rounded-3xl p-5 space-y-4 shadow-xl text-center">
-      <p id="confirmMessage" class="text-sm font-medium whitespace-pre-line"></p>
-      <div class="flex gap-2">
-        <button id="confirmNo" class="flex-1 py-2 rounded-xl bg-[#F2ECE3] text-xs font-semibold">キャンセル</button>
-        <button id="confirmYes" class="flex-1 py-2 rounded-xl bg-[#D98B99] text-white text-xs font-bold">OK</button>
-      </div>
+      <button onclick="saveShiftTemplate()" class="w-full py-2.5 rounded-xl bg-[#D98B99] text-white text-xs font-bold">追加する</button>
     </div>
   </div>
 
   <!-- トースト通知 -->
-  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 bg-[#3D332B] text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg z-[70]"></div>
+  <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-[#3D332B] text-white text-xs px-4 py-2 rounded-full shadow-lg font-medium"></div>
 
   <script>
-    // =========================================================================
-    // 状態管理 & デフォルトデータ
-    // =========================================================================
+    // =========================================================
+    // 状態管理
+    // =========================================================
     const TODAY = new Date();
-    function formatDate(d) {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
-    }
-    function addDays(base, n) {
-      const d = new Date(base);
-      d.setDate(d.getDate() + n);
-      return d;
-    }
+    const formatDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
     const DEFAULT_THEME_COLORS = {
-      husband: '#5B7F9E',
-      wife: '#C96F80',
-      shared: '#5E8E72',
-      shift: '#7D6FA3'
+      husband: '#7C9BB5',
+      wife: '#D98B99',
+      shared: '#7FB086',
+      shift: '#8C7AB8'
     };
 
     const state = {
@@ -474,141 +406,119 @@
       shiftMode: false,
       activeShiftId: 'sh1',
       themeColors: { ...DEFAULT_THEME_COLORS },
+      holidays: {},
       shiftTemplates: [
-        { id: 'sh1', name: '早2', startTime: '08:30', endTime: '17:00' },
-        { id: 'sh2', name: '遅5', startTime: '12:00', endTime: '20:30' },
-        { id: 'sh3', name: '公休', startTime: '00:00', endTime: '23:59' }
+        { id: 'sh1', name: '早番', startTime: '08:00', endTime: '17:00' },
+        { id: 'sh2', name: '遅番', startTime: '12:00', endTime: '21:00' },
+        { id: 'sh3', name: '休', startTime: '09:00', endTime: '10:00' }
       ],
       events: [
-        {
-          id: 'ev1',
-          ownerUid: 'wife',
-          isShared: true,
-          isCountdown: true,
-          date: formatDate(addDays(TODAY, 14)),
-          startTime: '18:00',
-          endTime: '21:00',
-          title: '🎤 推しライブ',
-          memo: 'ペンライト持参',
-          color: '#5E8E72',
-          isInbox: false
-        },
-        {
-          id: 'ev2',
-          ownerUid: 'husband',
-          isShared: true,
-          isCountdown: true,
-          date: formatDate(addDays(TODAY, 28)),
-          startTime: '10:00',
-          endTime: '18:00',
-          title: '♨️ 箱根温泉旅行',
-          memo: 'ロマンスカー予約済',
-          color: '#5E8E72',
-          isInbox: false
-        },
-        {
-          id: 'ev3',
-          ownerUid: 'wife',
-          isShared: false,
-          isCountdown: false,
-          date: formatDate(TODAY),
-          startTime: '14:00',
-          endTime: '15:30',
-          title: '🔒 美容院',
-          memo: 'カラーとカット',
-          color: '#C96F80',
-          isInbox: false
-        },
-        {
-          id: 'ev4',
-          ownerUid: 'husband',
-          isShared: true,
-          isCountdown: false,
-          date: '',
-          startTime: '10:00',
-          endTime: '11:00',
-          title: '🧺 洗剤を買い足す',
-          memo: '',
-          color: '#5E8E72',
-          isInbox: true
-        }
+        { id: 'ev1', ownerUid: 'husband', title: '結婚記念日ディナー', date: formatDate(new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() + 5)), startTime: '19:00', endTime: '21:00', isShared: true, isCountdown: true, isInbox: false, isAllDay: false, color: '#7FB086', memo: 'いつものイタリアン' },
+        { id: 'ev2', ownerUid: 'wife', title: '美容院', date: formatDate(TODAY), startTime: '13:00', endTime: '15:00', isShared: false, isCountdown: false, isInbox: false, isAllDay: false, color: '#D98B99', memo: 'カット＆カラー' },
+        { id: 'ev3', ownerUid: 'wife', title: '箱根の温泉に行きたい', date: '', startTime: '', endTime: '', isShared: true, isCountdown: false, isInbox: true, isAllDay: false, color: '#7FB086', memo: '露天風呂付きの宿を探す' }
       ]
     };
-
-    // =========================================================================
-    // 共通ユーティリティ
-    // =========================================================================
-    function visibleEvents() {
-      return state.events.filter(e => e.ownerUid === state.currentUser || e.isShared);
-    }
-
-    function getEventColor(ev) {
-      if (ev.isShift) return state.themeColors.shift;
-      return ev.color || state.themeColors.shared;
-    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.remove('hidden');
-      clearTimeout(el._timer);
-      el._timer = setTimeout(() => el.classList.add('hidden'), 2400);
+      setTimeout(() => el.classList.add('hidden'), 2400);
     }
 
-    function customConfirm(message) {
-      return new Promise(resolve => {
-        const modal = document.getElementById('confirmModal');
-        document.getElementById('confirmMessage').textContent = message;
-        modal.classList.remove('hidden');
-        const yes = document.getElementById('confirmYes');
-        const no = document.getElementById('confirmNo');
-        const cleanup = (val) => {
-          modal.classList.add('hidden');
-          yes.onclick = null;
-          no.onclick = null;
-          resolve(val);
-        };
-        yes.onclick = () => cleanup(true);
-        no.onclick = () => cleanup(false);
-      });
+    function visibleEvents() {
+      return state.events.filter(e => e.ownerUid === state.currentUser || e.isShared);
     }
 
-    function timeToMinutes(t) {
-      const [h, m] = (t || '09:00').split(':').map(Number);
-      return h * 60 + m;
+    async function loadJapaneseHolidays() {
+      try {
+        const res = await fetch('https://holidays-jp.github.io/api/v1/date.json');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && typeof data === 'object') {
+          state.holidays = data;
+          renderAll();
+        }
+      } catch (err) {
+        console.warn('祝日データの取得をスキップしました:', err);
+      }
     }
 
-    function minutesToTime(min) {
-      const clamped = Math.max(0, Math.min(23 * 60 + 45, min));
-      const h = String(Math.floor(clamped / 60)).padStart(2, '0');
-      const m = String(clamped % 60).padStart(2, '0');
-      return `${h}:${m}`;
+    function getEventColor(ev) {
+      if (ev.isShift) return state.themeColors.shift;
+      return ev.color || (ev.isShared ? state.themeColors.shared : (state.themeColors[ev.ownerUid] || state.themeColors.wife));
     }
 
-    // =========================================================================
-    // ナビゲーション
-    // =========================================================================
+    // =========================================================
+    // タブ・画面切り替え
+    // =========================================================
     function switchTab(tab) {
       state.currentTab = tab;
-      ['Month', 'Day', 'Inbox', 'Shift', 'Settings'].forEach(name => {
-        const el = document.getElementById(`view${name}`);
-        if (el) el.classList.toggle('hidden', name.toLowerCase() !== tab);
+      ['month', 'day', 'inbox', 'settings'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
       });
-      document.querySelectorAll('.tab-btn').forEach(btn => {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
         const active = btn.dataset.tab === tab;
-        btn.classList.toggle('text-[#C86B7D]', active);
-        btn.classList.toggle('bg-[#FDEFF2]', active && !btn.classList.contains('flex-col'));
+        btn.classList.toggle('text-[#C96F80]', active);
         btn.classList.toggle('text-[#6B5D4F]', !active);
       });
-      if (tab === 'day') {
-        setTimeout(() => {
-          const sc = document.getElementById('timelineScroll');
-          if (sc) sc.scrollTop = 480; // 8:00付近にスクロール
-        }, 50);
-      }
       renderAll();
     }
 
+    function renderAll() {
+      renderCountdownBanner();
+      renderMonthView();
+      renderDayView();
+      renderInboxLists();
+      renderShiftMaster();
+      renderThemeColorInputs();
+      lucide.createIcons();
+    }
+
+    function renderThemeColorInputs() {
+      document.getElementById('colorHusband').value = state.themeColors.husband;
+      document.getElementById('colorWife').value = state.themeColors.wife;
+      document.getElementById('colorShared').value = state.themeColors.shared;
+      document.getElementById('colorShift').value = state.themeColors.shift;
+    }
+
+    function updateThemeColor(key, val) {
+      state.themeColors[key] = val;
+      try { localStorage.setItem('kimitoki_theme_colors', JSON.stringify(state.themeColors)); } catch {}
+      renderAll();
+      if (typeof window.syncThemeColorsToCloud === 'function') window.syncThemeColorsToCloud(state.themeColors);
+    }
+
+    // =========================================================
+    // ワクワク カウントダウン帯
+    // =========================================================
+    function renderCountdownBanner() {
+      const container = document.getElementById('countdownBanner');
+      const todayMs = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate()).getTime();
+      const items = visibleEvents()
+        .filter(e => e.isCountdown && !e.isInbox && e.date)
+        .map(e => {
+          const [y, m, d] = e.date.split('-').map(Number);
+          const diff = Math.round((new Date(y, m - 1, d).getTime() - todayMs) / 86400000);
+          return { ...e, diff };
+        })
+        .filter(e => e.diff >= 0)
+        .sort((a, b) => a.diff - b.diff);
+
+      container.innerHTML = items.length ? items.map(item => `
+        <button onclick='openEventModal(${JSON.stringify(item).replace(/'/g, "&#39;")})' class="shrink-0 flex items-center gap-2 px-3 py-2 rounded-2xl bg-[#FFFDF9] border border-[#EAD5B5] shadow-sm text-left">
+          <span class="w-2.5 h-2.5 rounded-full" style="background:${getEventColor(item)}"></span>
+          <span class="text-xs font-bold text-[#3D332B]">${item.title}</span>
+          <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-[#FDF3E3] text-[#A66A26]">
+            ${item.diff === 0 ? '今日!' : `あと${item.diff}日`}
+          </span>
+        </button>
+      `).join('') : '';
+    }
+
+    // =========================================================
+    // ① 月間カレンダー描画
+    // =========================================================
     function changeMonth(delta) {
       state.viewMonth += delta;
       if (state.viewMonth < 0) { state.viewMonth = 11; state.viewYear--; }
@@ -620,57 +530,12 @@
       state.viewYear = TODAY.getFullYear();
       state.viewMonth = TODAY.getMonth();
       state.selectedDate = formatDate(TODAY);
-      renderAll();
-    }
-
-    function changeDay(delta) {
-      const [y, m, d] = state.selectedDate.split('-').map(Number);
-      state.selectedDate = formatDate(addDays(new Date(y, m - 1, d), delta));
-      renderDayView();
-    }
-
-    // =========================================================================
-    // 1. 月一覧 & カウントダウン描画
-    // =========================================================================
-    function renderCountdowns() {
-      const container = document.getElementById('countdownContainer');
-      const list = document.getElementById('countdownList');
-      const todayStr = formatDate(TODAY);
-      const upcoming = visibleEvents()
-        .filter(e => e.isCountdown && !e.isInbox && e.date >= todayStr)
-        .sort((a, b) => a.date.localeCompare(b.date));
-
-      if (!upcoming.length) {
-        container.classList.add('hidden');
-        return;
-      }
-      container.classList.remove('hidden');
-      list.innerHTML = '';
-      upcoming.forEach(ev => {
-        const diffDays = Math.ceil((new Date(ev.date + 'T00:00:00') - new Date(todayStr + 'T00:00:00')) / 86400000);
-        const card = document.createElement('button');
-        card.className = 'shrink-0 bg-[#FFFDF9] border border-[#F2D5DC] rounded-2xl px-3 py-2 flex items-center gap-2.5 shadow-sm hover:opacity-90 text-left';
-        card.onclick = () => { state.selectedDate = ev.date; switchTab('day'); };
-        card.innerHTML = `
-          <div class="bg-[#FFF0F3] text-[#B85669] rounded-xl px-2 py-1 text-center min-w-[46px]">
-            <div class="text-[10px] font-semibold leading-none">あと</div>
-            <div class="text-sm font-bold leading-tight">${diffDays}<span class="text-[10px]">日</span></div>
-          </div>
-          <div>
-            <div class="text-xs font-bold text-[#3D332B] whitespace-nowrap">${ev.title}</div>
-            <div class="text-[11px] text-[#6B5D4F]">${ev.date.slice(5).replace('-', '/')}</div>
-          </div>
-        `;
-        list.appendChild(card);
-      });
+      renderMonthView();
     }
 
     function renderMonthView() {
-      renderCountdowns();
-      const titleEl = document.getElementById('monthTitle');
-      if (titleEl) titleEl.textContent = `${state.viewYear}年 ${state.viewMonth + 1}月`;
-
-      const grid = document.getElementById('monthGrid');
+      document.getElementById('monthTitle').textContent = `${state.viewYear}年 ${state.viewMonth + 1}月`;
+      const grid = document.getElementById('calendarGrid');
       grid.innerHTML = '';
 
       const firstDay = new Date(state.viewYear, state.viewMonth, 1).getDay();
@@ -679,118 +544,66 @@
       const events = visibleEvents().filter(e => !e.isInbox);
 
       for (let i = 0; i < firstDay; i++) {
-        const empty = document.createElement('div');
-        empty.className = 'min-w-0 min-h-[76px] sm:min-h-[88px] border-b border-r border-[#F0E8DC] bg-[#FAF7F2]/50';
-        grid.appendChild(empty);
+        grid.innerHTML += `<div class="min-w-0 min-h-[76px] sm:min-h-[88px] bg-[#FAF7F2]/60 border-b border-r border-[#F0E8DC]"></div>`;
       }
 
       for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = `${state.viewYear}-${String(state.viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const holidayName = state.holidays[dateStr] || '';
         const cell = document.createElement('div');
         cell.className = 'min-w-0 min-h-[76px] sm:min-h-[88px] p-1 border-b border-r border-[#F0E8DC] cursor-pointer hover:bg-[#FAF5EE] transition flex flex-col gap-0.5 overflow-hidden';
 
+        const headerRow = document.createElement('div');
+        headerRow.className = 'flex items-center gap-1 min-w-0';
         const num = document.createElement('div');
-        num.className = `text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full shrink-0 ${dateStr === todayStr ? 'bg-[#C96F80] text-white' : 'text-[#3D332B]'}`;
+        const isSunOrHoliday = new Date(state.viewYear, state.viewMonth, day).getDay() === 0 || Boolean(holidayName);
+        num.className = `text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full shrink-0 ${dateStr === todayStr ? 'bg-[#C96F80] text-white' : (isSunOrHoliday ? 'text-[#C85A5A]' : 'text-[#3D332B]')}`;
         num.textContent = day;
-        cell.appendChild(num);
+        headerRow.appendChild(num);
+        if (holidayName) {
+          const hol = document.createElement('span');
+          hol.className = 'text-[9px] font-semibold text-[#C85A5A] truncate leading-none';
+          hol.textContent = holidayName;
+          headerRow.appendChild(hol);
+        }
+        cell.appendChild(headerRow);
 
         const dayEvents = events.filter(e => e.date === dateStr).slice(0, 3);
         dayEvents.forEach(ev => {
           const bar = document.createElement('div');
-          bar.className = 'block w-full text-[10px] leading-tight px-1 py-0.5 rounded-md text-white truncate font-semibold event-text-shadow';
+          bar.className = 'w-full min-w-0 text-[10px] leading-tight font-semibold text-white event-text-shadow px-1.5 py-0.5 rounded-[5px] truncate';
           bar.style.backgroundColor = getEventColor(ev);
           bar.textContent = ev.title;
           cell.appendChild(bar);
         });
 
-        // 長押しで新規予定追加（シフトモード中は無効）
-        let lpTimer = null;
+        let pressTimer;
         cell.addEventListener('pointerdown', () => {
-          if (state.shiftMode) return;
-          lpTimer = setTimeout(() => {
-            if (navigator.vibrate) navigator.vibrate(20);
+          pressTimer = setTimeout(() => {
+            pressTimer = null;
             openEventModal({ date: dateStr });
-            lpTimer = null;
-          }, 400);
+          }, 500);
         });
-        const cancelLp = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
-        cell.addEventListener('pointerup', cancelLp);
-        cell.addEventListener('pointerleave', cancelLp);
-        cell.addEventListener('pointercancel', cancelLp);
-
-        cell.addEventListener('click', () => {
-          if (state.shiftMode) {
-            applyShiftStamp(dateStr);
-          } else {
-            state.selectedDate = dateStr;
-            openDayListModal(dateStr);
+        cell.addEventListener('pointerup', () => {
+          if (pressTimer) {
+            clearTimeout(pressTimer);
+            if (state.shiftMode) {
+              applyShiftStamp(dateStr);
+            } else {
+              state.selectedDate = dateStr;
+              openDayListModal(dateStr);
+            }
           }
         });
-
+        cell.addEventListener('pointerleave', () => clearTimeout(pressTimer));
         grid.appendChild(cell);
       }
-
-      // シフトパレット更新（テーマカラー「シフト」を統一適用）
-      const pal = document.getElementById('shiftPalette');
-      const palBtns = document.getElementById('shiftPaletteButtons');
-      const btnMode = document.getElementById('btnToggleShiftMode');
-      pal.classList.toggle('hidden', !state.shiftMode);
-      btnMode.classList.toggle('bg-[#D98B99]', state.shiftMode);
-      btnMode.classList.toggle('text-white', state.shiftMode);
-      palBtns.innerHTML = '';
-      state.shiftTemplates.forEach(sh => {
-        const b = document.createElement('button');
-        const active = state.activeShiftId === sh.id;
-        b.className = `px-3 py-1.5 rounded-xl text-xs font-bold text-white event-text-shadow transition ${active ? 'ring-2 ring-offset-2 ring-[#3D332B]' : 'opacity-80'}`;
-        b.style.backgroundColor = state.themeColors.shift;
-        b.textContent = sh.name;
-        b.onclick = () => { state.activeShiftId = sh.id; renderMonthView(); };
-        palBtns.appendChild(b);
-      });
+      renderShiftPalette();
     }
 
-    function toggleShiftMode() {
-      state.shiftMode = !state.shiftMode;
-      renderMonthView();
-    }
-
-    async function applyShiftStamp(dateStr) {
-      const sh = state.shiftTemplates.find(s => s.id === state.activeShiftId);
-      if (!sh) return;
-      const existing = state.events.find(e => e.date === dateStr && e.isShift && e.ownerUid === state.currentUser);
-      if (existing) {
-        const ok = await customConfirm(`${dateStr} には既にシフト「${existing.title}」があります。\n削除しますか？`);
-        if (ok) {
-          state.events = state.events.filter(e => e.id !== existing.id);
-          if (window.syncDeleteEventFromCloud) window.syncDeleteEventFromCloud(existing.id);
-          renderMonthView();
-          showToast('シフトを削除しました');
-        }
-        return;
-      }
-      const newEv = {
-        id: 'ev_' + Date.now(),
-        ownerUid: state.currentUser,
-        isShared: true,
-        isShift: true,
-        isCountdown: false,
-        date: dateStr,
-        startTime: sh.startTime,
-        endTime: sh.endTime,
-        title: sh.name,
-        memo: '',
-        color: state.themeColors.shift,
-        isInbox: false
-      };
-      state.events.push(newEv);
-      if (window.syncSaveEventToCloud) window.syncSaveEventToCloud(newEv);
-      if (navigator.vibrate) navigator.vibrate(15);
-      renderMonthView();
-    }
-
-    // =========================================================================
-    // モーダル操作（日別予定リスト・予定・シフト）
-    // =========================================================================
+    // =========================================================
+    // 日別予定リストモーダル
+    // =========================================================
     function openDayListModal(dateStr) {
       state.selectedDate = dateStr;
       renderDayListModal();
@@ -807,27 +620,34 @@
       const [y, m, d] = dateStr.split('-').map(Number);
       const dt = new Date(y, m - 1, d);
       const wd = ['日', '月', '火', '水', '木', '金', '土'][dt.getDay()];
-      document.getElementById('dayListTitle').textContent = `${m}月${d}日（${wd}）の予定`;
+      const holidayName = state.holidays[dateStr];
+      document.getElementById('dayListTitle').textContent = `${m}月${d}日（${wd}）${holidayName ? ' ' + holidayName : ''}の予定`;
 
       const listEl = document.getElementById('dayListItems');
       const dayEvents = visibleEvents()
         .filter(e => !e.isInbox && e.date === dateStr)
-        .sort((a, b) => (a.startTime || '00:00').localeCompare(b.startTime || '00:00'));
+        .sort((a, b) => {
+          if (Boolean(a.isAllDay) !== Boolean(b.isAllDay)) return a.isAllDay ? -1 : 1;
+          return (a.startTime || '00:00').localeCompare(b.startTime || '00:00');
+        });
 
+      listEl.innerHTML = '';
       if (!dayEvents.length) {
         listEl.innerHTML = `<p class="text-xs text-[#6B5D4F] text-center py-8">この日の予定はありません</p>`;
         return;
       }
 
-      listEl.innerHTML = '';
       dayEvents.forEach(ev => {
-        const item = document.createElement('button');
-        item.className = 'w-full text-left bg-[#FAF7F2] hover:bg-[#F2ECE3] border border-[#EAE1D5] rounded-2xl p-3 flex items-center gap-3 transition';
-        item.onclick = () => openEventModal(ev);
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left flex items-center gap-3 p-3 rounded-2xl bg-[#FAF7F2] border border-[#EAE1D5] hover:border-[#D98B99] transition';
+        btn.onclick = () => {
+          closeDayListModal();
+          openEventModal(ev);
+        };
 
-        const colorBar = document.createElement('div');
-        colorBar.className = 'w-1.5 self-stretch rounded-full shrink-0';
-        colorBar.style.backgroundColor = getEventColor(ev);
+        const bar = document.createElement('span');
+        bar.className = 'w-1.5 self-stretch rounded-full shrink-0';
+        bar.style.backgroundColor = getEventColor(ev);
 
         const body = document.createElement('div');
         body.className = 'flex-1 min-w-0';
@@ -836,29 +656,304 @@
             <span class="text-sm font-bold text-[#3D332B] truncate">${ev.title}</span>
             ${ev.isShared ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#E8F3EA] text-[#3B8B4B] font-semibold shrink-0">共有</span>' : '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#FDEFF2] text-[#B85669] font-semibold shrink-0">個人</span>'}
           </div>
-          <div class="text-xs text-[#6B5D4F] mt-0.5">${ev.startTime || ''} - ${ev.endTime || ''}${ev.memo ? ' ・ ' + ev.memo : ''}</div>
+          <div class="text-xs text-[#6B5D4F] mt-0.5">${ev.isAllDay ? '終日' : `${ev.startTime || ''} - ${ev.endTime || ''}`}${ev.memo ? ' ・ ' + ev.memo : ''}</div>
         `;
 
-        const chevron = document.createElement('i');
-        chevron.setAttribute('data-lucide', 'chevron-right');
-        chevron.className = 'w-4 h-4 text-[#6B5D4F] shrink-0';
+        const chevron = document.createElement('span');
+        chevron.className = 'text-[#6B5D4F] text-sm font-bold shrink-0';
+        chevron.textContent = '›';
 
-        item.appendChild(colorBar);
-        item.appendChild(body);
-        item.appendChild(chevron);
-        listEl.appendChild(item);
+        btn.appendChild(bar);
+        btn.appendChild(body);
+        btn.appendChild(chevron);
+        listEl.appendChild(btn);
       });
     }
 
-    function goToTimelineFromList() {
-      closeDayListModal();
-      switchTab('day');
+    // =========================================================
+    // シフトスタンプ連続入力モード
+    // =========================================================
+    function toggleShiftMode() {
+      state.shiftMode = !state.shiftMode;
+      document.getElementById('shiftPalette').classList.toggle('hidden', !state.shiftMode);
+      const btn = document.getElementById('btnShiftMode');
+      btn.classList.toggle('bg-[#D98B99]', state.shiftMode);
+      btn.classList.toggle('text-white', state.shiftMode);
+      renderShiftPalette();
     }
 
-    function addEventFromDayList() {
-      openEventModal({ date: state.selectedDate });
+    function renderShiftPalette() {
+      const container = document.getElementById('shiftPaletteButtons');
+      container.innerHTML = state.shiftTemplates.map(s => `
+        <button onclick="state.activeShiftId='${s.id}'; renderShiftPalette();"
+          class="px-3 py-1.5 rounded-full text-xs font-bold border-2 transition ${state.activeShiftId === s.id ? 'border-[#3D332B] scale-105' : 'border-transparent opacity-80'} text-white event-text-shadow"
+          style="background:${state.themeColors.shift}">
+          ${s.name}
+        </button>
+      `).join('');
     }
 
+    function applyShiftStamp(dateStr) {
+      const tpl = state.shiftTemplates.find(s => s.id === state.activeShiftId);
+      if (!tpl) return;
+      const existing = state.events.find(e => e.date === dateStr && e.isShift && e.ownerUid === state.currentUser);
+      if (existing && existing.title === tpl.name) {
+        state.events = state.events.filter(e => e.id !== existing.id);
+        if (typeof window.syncDeleteEventFromCloud === 'function') window.syncDeleteEventFromCloud(existing.id);
+        showToast(`${tpl.name}を削除しました`);
+      } else {
+        state.events = state.events.filter(e => !(e.date === dateStr && e.isShift && e.ownerUid === state.currentUser));
+        if (existing && typeof window.syncDeleteEventFromCloud === 'function') window.syncDeleteEventFromCloud(existing.id);
+        const newShift = {
+          id: 'ev_' + Date.now() + Math.random().toString(36).slice(2, 5),
+          ownerUid: state.currentUser,
+          title: tpl.name,
+          date: dateStr,
+          startTime: tpl.startTime,
+          endTime: tpl.endTime,
+          isShared: true,
+          isCountdown: false,
+          isInbox: false,
+          isAllDay: false,
+          isShift: true,
+          color: state.themeColors.shift,
+          memo: 'シフト入力'
+        };
+        state.events.push(newShift);
+        if (typeof window.syncSaveEventToCloud === 'function') window.syncSaveEventToCloud(newShift);
+        showToast(`${dateStr}に「${tpl.name}」を入力`);
+      }
+      renderMonthView();
+      renderDayView();
+    }
+
+    // =========================================================
+    // ② 1日バーチカル・タイムライン描画
+    // =========================================================
+    function changeDay(delta) {
+      const [y, m, d] = state.selectedDate.split('-').map(Number);
+      const next = new Date(y, m - 1, d + delta);
+      state.selectedDate = formatDate(next);
+      renderDayView();
+    }
+
+    function timeToMinutes(t) {
+      if (!t || !t.includes(':')) return 600;
+      const [hh, mm] = t.split(':').map(Number);
+      return (hh * 60) + (mm || 0);
+    }
+
+    function minutesToTime(mins) {
+      const clamped = Math.max(0, Math.min(23 * 60 + 45, mins));
+      const hh = Math.floor(clamped / 60);
+      const mm = clamped % 60;
+      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+
+    function renderDayView() {
+      const titleEl = document.getElementById('dayTitle');
+      const hoursEl = document.getElementById('timelineHours');
+      const areaEl = document.getElementById('timelineArea');
+      if (!titleEl || !hoursEl || !areaEl) return;
+
+      const [y, m, d] = state.selectedDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const wd = ['日', '月', '火', '水', '木', '金', '土'][dt.getDay()];
+      const holidayName = state.holidays[state.selectedDate];
+      titleEl.textContent = `${m}月${d}日（${wd}）${holidayName ? ' ' + holidayName : ''}`;
+
+      hoursEl.innerHTML = '';
+      for (let h = 0; h < 24; h++) {
+        const lbl = document.createElement('div');
+        lbl.className = 'absolute w-full text-right pr-1.5 text-[10px] text-[#6B5D4F] font-medium -translate-y-2';
+        lbl.style.top = `${h * 60}px`;
+        lbl.textContent = `${String(h).padStart(2, '0')}:00`;
+        hoursEl.appendChild(lbl);
+      }
+
+      areaEl.innerHTML = '';
+      const allDayEvents = visibleEvents()
+        .filter(e => !e.isInbox && e.date === state.selectedDate && e.isAllDay);
+      const dayEvents = visibleEvents()
+        .filter(e => !e.isInbox && e.date === state.selectedDate && !e.isAllDay)
+        .sort((a, b) => (a.startTime || '00:00').localeCompare(b.startTime || '00:00'));
+
+      // タイムライン上部の「終日」予定エリアを描画
+      const allDayArea = document.getElementById('timelineAllDayArea');
+      const allDayList = document.getElementById('timelineAllDayList');
+      if (allDayArea && allDayList) {
+        if (allDayEvents.length) {
+          allDayArea.classList.remove('hidden');
+          allDayList.innerHTML = '';
+          allDayEvents.forEach(ev => {
+            const chip = document.createElement('button');
+            chip.className = 'px-2.5 py-1 rounded-lg text-xs font-bold text-white event-text-shadow shadow-sm hover:opacity-90 transition truncate max-w-full';
+            chip.style.backgroundColor = getEventColor(ev);
+            chip.textContent = ev.title;
+            chip.onclick = () => openEventModal(ev);
+            allDayList.appendChild(chip);
+          });
+        } else {
+          allDayArea.classList.add('hidden');
+        }
+      }
+
+      let blankTimer;
+      areaEl.onpointerdown = (e) => {
+        if (e.target !== areaEl) return;
+        const rect = areaEl.getBoundingClientRect();
+        const yPos = e.clientY - rect.top;
+        blankTimer = setTimeout(() => {
+          const snapped = Math.floor(yPos / 30) * 30;
+          openEventModal({
+            date: state.selectedDate,
+            startTime: minutesToTime(snapped),
+            endTime: minutesToTime(snapped + 60)
+          });
+        }, 450);
+      };
+      areaEl.onpointerup = () => clearTimeout(blankTimer);
+      areaEl.onpointerleave = () => clearTimeout(blankTimer);
+
+      dayEvents.forEach(ev => {
+        const startMin = timeToMinutes(ev.startTime || '09:00');
+        const endMin = Math.max(startMin + 30, timeToMinutes(ev.endTime || '10:00'));
+        const duration = endMin - startMin;
+
+        const block = document.createElement('div');
+        block.className = 'absolute left-1.5 right-1.5 rounded-xl px-2.5 py-1.5 text-white event-text-shadow shadow-sm cursor-pointer overflow-hidden flex flex-col justify-start touch-none';
+        block.style.top = `${startMin}px`;
+        block.style.height = `${duration}px`;
+        block.style.backgroundColor = getEventColor(ev);
+        block.innerHTML = `
+          <div class="text-xs font-bold truncate leading-tight">${ev.title}</div>
+          <div class="text-[10px] opacity-90 truncate">${ev.startTime || ''} - ${ev.endTime || ''}</div>
+        `;
+
+        let startY = 0;
+        let origTop = startMin;
+        let dragging = false;
+        let holdTimer = null;
+
+        block.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          startY = e.clientY;
+          origTop = startMin;
+          dragging = false;
+          holdTimer = setTimeout(() => {
+            dragging = true;
+            block.classList.add('ring-2', 'ring-white', 'opacity-90', 'z-20');
+            block.setPointerCapture(e.pointerId);
+          }, 250);
+        });
+
+        block.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const dy = e.clientY - startY;
+          const nextTop = Math.max(0, Math.min(24 * 60 - duration, Math.round((origTop + dy) / 15) * 15));
+          block.style.top = `${nextTop}px`;
+        });
+
+        block.addEventListener('pointerup', (e) => {
+          clearTimeout(holdTimer);
+          if (dragging) {
+            dragging = false;
+            block.classList.remove('ring-2', 'ring-white', 'opacity-90', 'z-20');
+            const newStart = parseInt(block.style.top, 10);
+            ev.startTime = minutesToTime(newStart);
+            ev.endTime = minutesToTime(newStart + duration);
+            if (typeof window.syncSaveEventToCloud === 'function') window.syncSaveEventToCloud(ev);
+            renderAll();
+            showToast(`${ev.startTime} に移動しました`);
+          } else {
+            openEventModal(ev);
+          }
+        });
+
+        areaEl.appendChild(block);
+      });
+    }
+
+    // =========================================================
+    // ③ Inbox（予定候補）描画
+    // =========================================================
+    function renderInboxLists() {
+      const inboxItems = visibleEvents().filter(e => e.isInbox);
+
+      const dayInbox = document.getElementById('dayInboxList');
+      if (dayInbox) {
+        dayInbox.innerHTML = inboxItems.length ? '' : `<p class="text-[11px] text-[#6B5D4F] text-center py-4">候補はまだありません</p>`;
+        inboxItems.forEach(item => {
+          const btn = document.createElement('button');
+          btn.className = 'w-full text-left px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] hover:border-[#D98B99] transition flex items-center justify-between gap-2';
+          btn.onclick = () => {
+            item.isInbox = false;
+            item.isAllDay = false;
+            item.date = state.selectedDate;
+            item.startTime = '10:00';
+            item.endTime = '11:00';
+            if (typeof window.syncSaveEventToCloud === 'function') window.syncSaveEventToCloud(item);
+            renderAll();
+            showToast(`「${item.title}」を10:00に配置しました`);
+          };
+          btn.innerHTML = `
+            <span class="text-xs font-bold text-[#3D332B] truncate">${item.title}</span>
+            <span class="text-[10px] font-bold text-[#C96F80] shrink-0">配置 +</span>
+          `;
+          dayInbox.appendChild(btn);
+        });
+      }
+
+      const fullInbox = document.getElementById('fullInboxList');
+      if (fullInbox) {
+        fullInbox.innerHTML = inboxItems.length ? '' : `<p class="text-xs text-[#6B5D4F] text-center py-8 col-span-full">行きたい所・やることリストはまだ空です</p>`;
+        inboxItems.forEach(item => {
+          const card = document.createElement('button');
+          card.className = 'w-full text-left p-3.5 rounded-2xl bg-[#FFFDF9] border border-[#EAE1D5] shadow-sm hover:border-[#D98B99] transition space-y-1';
+          card.onclick = () => openEventModal(item);
+          card.innerHTML = `
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${getEventColor(item)}"></span>
+              <span class="text-sm font-bold text-[#3D332B] truncate">${item.title}</span>
+            </div>
+            ${item.memo ? `<p class="text-xs text-[#6B5D4F] line-clamp-2 pl-4">${item.memo}</p>` : ''}
+          `;
+          fullInbox.appendChild(card);
+        });
+      }
+    }
+
+    // =========================================================
+    // ④ シフトマスタ描画
+    // =========================================================
+    function renderShiftMaster() {
+      const container = document.getElementById('shiftMasterList');
+      if (!container) return;
+      container.innerHTML = state.shiftTemplates.length ? '' : `<p class="text-xs text-[#6B5D4F] text-center py-3">シフトスタンプがまだありません</p>`;
+      state.shiftTemplates.forEach(s => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white event-text-shadow" style="background:${state.themeColors.shift}">${s.name}</span>
+            <span class="text-xs text-[#6B5D4F]">${s.startTime || ''} - ${s.endTime || ''}</span>
+          </div>
+          <button onclick="deleteShiftTemplate('${s.id}')" class="text-xs text-[#C85A5A] font-semibold px-2 py-1 rounded-lg hover:bg-[#FCEAEA]">削除</button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function deleteShiftTemplate(id) {
+      state.shiftTemplates = state.shiftTemplates.filter(s => s.id !== id);
+      if (typeof window.syncDeleteShiftFromCloud === 'function') window.syncDeleteShiftFromCloud(id);
+      renderAll();
+      showToast('シフトスタンプを削除しました');
+    }
+
+    // =========================================================
+    // モーダル処理（予定）
+    // =========================================================
     function openEventModal(preset = {}) {
       const modal = document.getElementById('eventModal');
       const isEdit = Boolean(preset.id);
@@ -868,6 +963,7 @@
       document.getElementById('evShared').checked = preset.isShared ?? false;
       document.getElementById('evCountdown').checked = preset.isCountdown ?? false;
       document.getElementById('evIsInbox').checked = preset.isInbox ?? false;
+      document.getElementById('evIsAllDay').checked = preset.isAllDay ?? false;
       document.getElementById('evDate').value = preset.date || state.selectedDate;
       document.getElementById('evStart').value = preset.startTime || '10:00';
       document.getElementById('evEnd').value = preset.endTime || '11:00';
@@ -876,6 +972,7 @@
         ? state.themeColors.shift
         : (preset.color || (preset.isShared ? state.themeColors.shared : state.themeColors[state.currentUser] || state.themeColors.wife));
       renderModalColorPresets();
+      updateAllDayButtonUI();
       document.getElementById('btnDeleteEvent').classList.toggle('hidden', !isEdit);
       toggleInboxFields();
       modal.classList.remove('hidden');
@@ -883,6 +980,28 @@
 
     function closeEventModal() {
       document.getElementById('eventModal').classList.add('hidden');
+    }
+
+    function toggleAllDayButton() {
+      const cb = document.getElementById('evIsAllDay');
+      cb.checked = !cb.checked;
+      updateAllDayButtonUI();
+    }
+
+    function updateAllDayButtonUI() {
+      const isAllDay = document.getElementById('evIsAllDay').checked;
+      const btn = document.getElementById('btnToggleAllDay');
+      const timeInputs = document.getElementById('evTimeInputs');
+      if (btn) {
+        btn.classList.toggle('bg-[#D98B99]', isAllDay);
+        btn.classList.toggle('text-white', isAllDay);
+        btn.classList.toggle('border-[#D98B99]', isAllDay);
+        btn.classList.toggle('bg-[#FAF7F2]', !isAllDay);
+        btn.classList.toggle('text-[#3D332B]', !isAllDay);
+      }
+      if (timeInputs) {
+        timeInputs.classList.toggle('hidden', isAllDay);
+      }
     }
 
     function syncModalDefaultColor() {
@@ -916,9 +1035,9 @@
     }
 
     function saveEvent() {
-      const id = document.getElementById('evId').value;
       const title = document.getElementById('evTitle').value.trim();
-      if (!title) { showToast('タイトルを入力してください'); return; }
+      if (!title) return showToast('タイトルを入力してください');
+      const id = document.getElementById('evId').value;
       const payload = {
         id: id || 'ev_' + Date.now(),
         ownerUid: state.currentUser,
@@ -926,6 +1045,7 @@
         isShared: document.getElementById('evShared').checked,
         isCountdown: document.getElementById('evCountdown').checked,
         isInbox: document.getElementById('evIsInbox').checked,
+        isAllDay: document.getElementById('evIsAllDay').checked,
         date: document.getElementById('evDate').value,
         startTime: document.getElementById('evStart').value,
         endTime: document.getElementById('evEnd').value,
@@ -938,311 +1058,77 @@
       } else {
         state.events.push(payload);
       }
-      if (window.syncSaveEventToCloud) window.syncSaveEventToCloud(payload);
+      if (typeof window.syncSaveEventToCloud === 'function') window.syncSaveEventToCloud(payload);
       closeEventModal();
       renderAll();
       showToast('予定を保存しました');
     }
 
-    function deleteEvent() {
+    function deleteCurrentEvent() {
       const id = document.getElementById('evId').value;
       state.events = state.events.filter(e => e.id !== id);
+      if (typeof window.syncDeleteEventFromCloud === 'function') window.syncDeleteEventFromCloud(id);
       closeEventModal();
       renderAll();
       showToast('予定を削除しました');
     }
 
-    function openShiftModal() {
-      document.getElementById('shiftModal').classList.remove('hidden');
-    }
-
+    // =========================================================
+    // シフトマスタ モーダル
+    // =========================================================
+    function openShiftModal() { document.getElementById('shiftModal').classList.remove('hidden'); }
+    function closeShiftModal() { document.getElementById('shiftModal').classList.add('hidden'); }
     function saveShiftTemplate() {
       const name = document.getElementById('shName').value.trim();
-      if (!name) return;
-      state.shiftTemplates.push({
+      if (!name) return showToast('表示名を入力してください');
+      const newShift = {
         id: 'sh_' + Date.now(),
         name,
         startTime: document.getElementById('shStart').value,
         endTime: document.getElementById('shEnd').value
-      });
-      document.getElementById('shiftModal').classList.add('hidden');
-      document.getElementById('shName').value = '';
-      renderAll();
-      showToast('シフト種別を追加しました');
-    }
-
-    // =========================================================================
-    // 2. 1日バーチカルタイムライン描画 & 長押し・ドラッグ操作
-    // =========================================================================
-    function renderDayView() {
-      const titleEl = document.getElementById('dayTitle');
-      const hoursEl = document.getElementById('timelineHours');
-      const areaEl = document.getElementById('timelineArea');
-      if (!titleEl || !hoursEl || !areaEl) return;
-
-      const [y, m, d] = state.selectedDate.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      const wd = ['日', '月', '火', '水', '木', '金', '土'][dt.getDay()];
-      titleEl.textContent = `${m}月${d}日（${wd}）`;
-
-      // 時刻ラベル（0:00〜23:00）
-      hoursEl.innerHTML = '';
-      for (let h = 0; h < 24; h++) {
-        const lbl = document.createElement('div');
-        lbl.className = 'absolute w-full text-right pr-1.5 text-[10px] text-[#6B5D4F] font-medium -translate-y-2';
-        lbl.style.top = `${h * 60}px`;
-        lbl.textContent = `${String(h).padStart(2, '0')}:00`;
-        hoursEl.appendChild(lbl);
-      }
-
-      areaEl.innerHTML = '';
-      const dayEvents = visibleEvents()
-        .filter(e => !e.isInbox && e.date === state.selectedDate)
-        .sort((a, b) => (a.startTime || '00:00').localeCompare(b.startTime || '00:00'));
-
-      // タイムライン空白エリアの長押しで新規予定追加
-      let bgTimer = null;
-      areaEl.onpointerdown = (e) => {
-        if (e.target !== areaEl) return;
-        const rect = areaEl.getBoundingClientRect();
-        const clickY = e.clientY - rect.top;
-        const startMin = Math.floor(clickY / 15) * 15;
-        bgTimer = setTimeout(() => {
-          if (navigator.vibrate) navigator.vibrate(20);
-          openEventModal({
-            date: state.selectedDate,
-            startTime: minutesToTime(startMin),
-            endTime: minutesToTime(startMin + 60)
-          });
-          bgTimer = null;
-        }, 420);
       };
-      const cancelBg = () => { if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; } };
-      areaEl.onpointerup = cancelBg;
-      areaEl.onpointerleave = cancelBg;
-      areaEl.onpointercancel = cancelBg;
-
-      dayEvents.forEach(ev => {
-        const startMin = timeToMinutes(ev.startTime || '09:00');
-        const endMin = Math.max(startMin + 30, timeToMinutes(ev.endTime || '10:00'));
-        const top = startMin;
-        const height = Math.max(30, endMin - startMin);
-
-        const block = document.createElement('div');
-        block.className = 'absolute left-1.5 right-1.5 rounded-xl px-2.5 py-1.5 text-white shadow-sm cursor-pointer overflow-hidden event-text-shadow';
-        block.style.top = `${top}px`;
-        block.style.height = `${height}px`;
-        block.style.backgroundColor = getEventColor(ev);
-        block.innerHTML = `
-          <div class="text-xs font-bold truncate leading-tight">${ev.title}</div>
-          <div class="text-[10px] opacity-90 leading-tight mt-0.5">${ev.startTime || ''} - ${ev.endTime || ''}</div>
-        `;
-
-        // 長押しドラッグで時間移動 / タップで編集
-        let dragTimer = null;
-        let dragging = false;
-        let startY = 0;
-        let origTop = top;
-        const duration = endMin - startMin;
-
-        block.addEventListener('pointerdown', (e) => {
-          e.stopPropagation();
-          startY = e.clientY;
-          origTop = top;
-          dragging = false;
-          dragTimer = setTimeout(() => {
-            dragging = true;
-            block.classList.add('dragging-block');
-            block.setPointerCapture(e.pointerId);
-            if (navigator.vibrate) navigator.vibrate(25);
-          }, 300);
-        });
-
-        block.addEventListener('pointermove', (e) => {
-          if (!dragging) return;
-          const dy = e.clientY - startY;
-          const nextTop = Math.max(0, Math.min(1440 - height, Math.round((origTop + dy) / 15) * 15));
-          block.style.top = `${nextTop}px`;
-        });
-
-        const endDrag = (e) => {
-          if (dragTimer) { clearTimeout(dragTimer); dragTimer = null; }
-          if (dragging) {
-            dragging = false;
-            block.classList.remove('dragging-block');
-            const newStart = parseInt(block.style.top, 10) || 0;
-            ev.startTime = minutesToTime(newStart);
-            ev.endTime = minutesToTime(newStart + duration);
-            if (window.syncSaveEventToCloud) window.syncSaveEventToCloud(ev);
-            renderAll();
-            showToast(`${ev.startTime} に移動しました`);
-          } else if (e.type === 'pointerup') {
-            openEventModal(ev);
-          }
-        };
-
-        block.addEventListener('pointerup', endDrag);
-        block.addEventListener('pointercancel', endDrag);
-        areaEl.appendChild(block);
-      });
-    }
-
-    // =========================================================================
-    // 3. Inbox（未定タスク）描画
-    // =========================================================================
-    function renderInboxLists() {
-      const items = visibleEvents().filter(e => e.isInbox);
-      ['inboxListMain', 'inboxListSide'].forEach(containerId => {
-        const el = document.getElementById(containerId);
-        if (!el) return;
-        if (!items.length) {
-          el.innerHTML = `<p class="text-xs text-[#6B5D4F] text-center py-6">未定タスクはありません</p>`;
-          return;
-        }
-        el.innerHTML = '';
-        items.forEach(ev => {
-          const card = document.createElement('div');
-          card.className = 'bg-[#FAF7F2] border border-[#EAE1D5] rounded-2xl p-3 flex items-center justify-between gap-2';
-          const info = document.createElement('div');
-          info.className = 'min-w-0 flex-1 cursor-pointer';
-          info.onclick = () => openEventModal(ev);
-          info.innerHTML = `
-            <div class="text-xs font-bold text-[#3D332B] truncate">${ev.title}</div>
-            ${ev.memo ? `<div class="text-[11px] text-[#6B5D4F] truncate mt-0.5">${ev.memo}</div>` : ''}
-          `;
-          const btn = document.createElement('button');
-          btn.className = 'shrink-0 px-2.5 py-1.5 rounded-xl bg-[#D98B99] text-white text-[11px] font-bold hover:opacity-90';
-          btn.textContent = '配置';
-          btn.onclick = () => {
-            ev.isInbox = false;
-            ev.date = state.selectedDate;
-            ev.startTime = ev.startTime || '10:00';
-            ev.endTime = ev.endTime || '11:00';
-            if (window.syncSaveEventToCloud) window.syncSaveEventToCloud(ev);
-            renderAll();
-            showToast(`${ev.date.slice(5).replace('-', '/')} に配置しました`);
-          };
-          card.appendChild(info);
-          card.appendChild(btn);
-          el.appendChild(card);
-        });
-      });
-    }
-
-    // =========================================================================
-    // 4. シフトマスタ描画
-    // =========================================================================
-    function renderShiftMaster() {
-      const listEl = document.getElementById('shiftMasterList');
-      if (!listEl) return;
-      if (!state.shiftTemplates.length) {
-        listEl.innerHTML = `<p class="text-xs text-[#6B5D4F] text-center py-8 col-span-full">登録されているシフト種別はありません</p>`;
-        return;
-      }
-      listEl.innerHTML = '';
-      state.shiftTemplates.forEach(sh => {
-        const card = document.createElement('div');
-        card.className = 'bg-[#FFFDF9] border border-[#EAE1D5] rounded-2xl p-3 flex items-center justify-between shadow-sm';
-        card.innerHTML = `
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color: ${state.themeColors.shift}"></span>
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-[#3D332B] truncate">${sh.name}</div>
-              <div class="text-xs text-[#6B5D4F]">${sh.startTime} 〜 ${sh.endTime}</div>
-            </div>
-          </div>
-        `;
-        const delBtn = document.createElement('button');
-        delBtn.className = 'p-2 rounded-xl text-[#C84B4B] hover:bg-[#FDECEC] transition shrink-0';
-        delBtn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
-        delBtn.onclick = async () => {
-          const ok = await customConfirm(`シフト「${sh.name}」を削除しますか？`);
-          if (!ok) return;
-          state.shiftTemplates = state.shiftTemplates.filter(s => s.id !== sh.id);
-          if (window.syncDeleteShiftFromCloud) window.syncDeleteShiftFromCloud(sh.id);
-          renderAll();
-          showToast('シフト種別を削除しました');
-        };
-        card.appendChild(delBtn);
-        listEl.appendChild(card);
-      });
-    }
-
-    // =========================================================================
-    // 設定・テーマカラー・LINE共有・バックアップ・強制更新
-    // =========================================================================
-    function updateThemeColor(key, val) {
-      state.themeColors[key] = val;
-      try { localStorage.setItem('kimitoki_theme_colors', JSON.stringify(state.themeColors)); } catch {}
-      if (window.syncThemeColorsToCloud) window.syncThemeColorsToCloud(state.themeColors);
+      state.shiftTemplates.push(newShift);
+      if (typeof window.syncSaveShiftToCloud === 'function') window.syncSaveShiftToCloud(newShift);
+      document.getElementById('shName').value = '';
+      closeShiftModal();
       renderAll();
+      showToast('シフトを追加しました');
     }
 
-    function renderSettingsStats() {
-      const hEl = document.getElementById('statHusbandCount');
-      const wEl = document.getElementById('statWifeCount');
-      if (hEl) hEl.textContent = `${state.events.filter(e => e.ownerUid === 'husband' || e.isShared).length} 件表示可能`;
-      if (wEl) wEl.textContent = `${state.events.filter(e => e.ownerUid === 'wife' || e.isShared).length} 件表示可能`;
-      const cH = document.getElementById('cfgColorHusband');
-      const cW = document.getElementById('cfgColorWife');
-      const cS = document.getElementById('cfgColorShared');
-      const cSh = document.getElementById('cfgColorShift');
-      if (cH) cH.value = state.themeColors.husband;
-      if (cW) cW.value = state.themeColors.wife;
-      if (cS) cS.value = state.themeColors.shared;
-      if (cSh) cSh.value = state.themeColors.shift;
-    }
-
-    async function shareToLine() {
-      const text = `📅「きみとき」のカレンダーを更新しました！\n${window.location.href}`;
-      if (navigator.share) {
-        try { await navigator.share({ text }); return; } catch { return; }
-      }
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showToast('通知テキストをコピーしました');
+    // =========================================================
+    // LINE共有・JSONバックアップ
+    // =========================================================
+    function openLineShare() {
+      const events = visibleEvents().filter(e => e.date === state.selectedDate && !e.isInbox);
+      const lines = events.length
+        ? events.map(e => `・${e.isAllDay ? '終日' : (e.startTime || '')} ${e.title}`).join('\n')
+        : '予定はありません';
+      const text = `【きみとき】${state.selectedDate}の予定\n${lines}`;
+      window.open(`https://line.me/R/msg/text/?${encodeURIComponent(text)}`, '_blank');
     }
 
     function exportBackupJson() {
-      const payload = {
-        app: 'きみとき',
-        exportedAt: new Date().toISOString(),
-        themeColors: state.themeColors,
-        events: state.events,
-        shiftTemplates: state.shiftTemplates
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
+      const blob = new Blob([JSON.stringify({ events: state.events, shiftTemplates: state.shiftTemplates, themeColors: state.themeColors }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
-      a.href = url;
+      a.href = URL.createObjectURL(blob);
       a.download = `kimitoki_backup_${formatDate(TODAY)}.json`;
       a.click();
-      URL.revokeObjectURL(url);
-      showToast('バックアップJSONを出力しました');
+      showToast('バックアップを出力しました');
     }
 
     function importBackupJson(event) {
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = async (ev) => {
+      reader.onload = e => {
         try {
-          const data = JSON.parse(ev.target.result);
-          if (!Array.isArray(data.events)) throw new Error('Invalid format');
-          const ok = await customConfirm(`バックアップから復元しますか？\n（予定 ${data.events.length} 件を読み込みます）`);
-          if (!ok) return;
-          state.events = data.events;
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data.events)) state.events = data.events;
           if (Array.isArray(data.shiftTemplates)) state.shiftTemplates = data.shiftTemplates;
           if (data.themeColors) state.themeColors = { ...DEFAULT_THEME_COLORS, ...data.themeColors };
           renderAll();
-          showToast('データを復元しました');
-        } catch {
-          showToast('JSONファイルの読み込みに失敗しました');
-        }
+          showToast('JSONから復元しました');
+        } catch { showToast('JSONファイルの形式が不正です'); }
       };
       reader.readAsText(file);
       event.target.value = '';
@@ -1255,22 +1141,7 @@
       window.location.replace(url.toString());
     }
 
-    // =========================================================================
-    // 全体再描画 & 初期化
-    // =========================================================================
-    function renderAll() {
-      renderMonthView();
-      renderDayView();
-      renderInboxLists();
-      renderShiftMaster();
-      renderSettingsStats();
-      const dayListModal = document.getElementById('dayListModal');
-      if (dayListModal && !dayListModal.classList.contains('hidden')) {
-        renderDayListModal();
-      }
-      lucide.createIcons();
-    }
-
+    // 初期描画（localStorageからテーマカラー復元＋祝日取得）
     window.addEventListener('DOMContentLoaded', () => {
       try {
         const savedColors = localStorage.getItem('kimitoki_theme_colors');
@@ -1278,15 +1149,16 @@
           state.themeColors = { ...DEFAULT_THEME_COLORS, ...JSON.parse(savedColors) };
         }
       } catch {}
+      loadJapaneseHolidays();
       switchTab('month');
     });
   </script>
 
-  <!-- Firebase SDK (Auth & Firestore 組み込み) -->
+  <!-- Firebase v10 (ES Modules) 連携 -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyApcOVJarrMtND_VEYi2aEfruPc4nEazPs",
@@ -1297,186 +1169,130 @@
       appId: "1:722944882362:web:2c21b7fab117df9b003483"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
-    const provider = new GoogleAuthProvider();
-
     let currentFirebaseUser = null;
     let unsubEvents = null;
     let unsubShifts = null;
+    let unsubTheme = null;
 
-    // 予定・シフト・テーマカラーの保存／削除をFirestoreと同期するヘルパー
-    window.syncSaveEventToCloud = async function syncSaveEventToCloud(ev) {
-      if (!currentFirebaseUser) return;
-      try {
-        await setDoc(doc(db, 'events', ev.id), {
-          ...ev,
-          ownerUid: ev.ownerUid || currentFirebaseUser.uid,
-          updatedAt: new Date().toISOString()
-        });
-      } catch (err) {
-        console.error('Firestore saveEvent error:', err);
-        showToast('クラウド保存に失敗しました');
-      }
-    };
+    if (firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("あなたの")) {
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+      const provider = new GoogleAuthProvider();
 
-    window.syncDeleteEventFromCloud = async function syncDeleteEventFromCloud(id) {
-      if (!currentFirebaseUser) return;
-      try {
-        await deleteDoc(doc(db, 'events', id));
-      } catch (err) {
-        console.error('Firestore deleteEvent error:', err);
-      }
-    };
+      getRedirectResult(auth).catch((e) => {
+        console.error("Redirect login error:", e);
+        if (e && e.code) showToast(`ログイン失敗: ${e.code}`);
+      });
 
-    window.syncSaveShiftToCloud = async function syncSaveShiftToCloud(sh) {
-      if (!currentFirebaseUser) return;
-      try {
-        await setDoc(doc(db, 'shift_templates', sh.id), {
-          ...sh,
-          ownerUid: currentFirebaseUser.uid
-        });
-      } catch (err) {
-        console.error('Firestore saveShift error:', err);
-      }
-    };
-
-    window.syncDeleteShiftFromCloud = async function syncDeleteShiftFromCloud(id) {
-      if (!currentFirebaseUser) return;
-      try {
-        await deleteDoc(doc(db, 'shift_templates', id));
-      } catch (err) {
-        console.error('Firestore deleteShift error:', err);
-      }
-    };
-
-    window.syncThemeColorsToCloud = async function syncThemeColorsToCloud(colors) {
-      if (!currentFirebaseUser) return;
-      try {
-        await setDoc(doc(db, 'config', 'theme'), { colors });
-        showToast('テーマカラーを保存しました');
-      } catch (err) {
-        console.error('Firestore saveTheme error:', err);
-        showToast(`テーマカラーの保存失敗: ${err.code || err.message}`);
-      }
-    };
-
-    const origDeleteEvent = window.deleteEvent;
-    window.deleteEvent = function () {
-      const id = document.getElementById('evId').value;
-      origDeleteEvent();
-      if (currentFirebaseUser && id) syncDeleteEventFromCloud(id);
-    };
-
-    const origSaveShift = window.saveShiftTemplate;
-    window.saveShiftTemplate = function () {
-      const prevLen = state.shiftTemplates.length;
-      origSaveShift();
-      if (currentFirebaseUser && state.shiftTemplates.length > prevLen) {
-        syncSaveShiftToCloud(state.shiftTemplates[state.shiftTemplates.length - 1]);
-      }
-    };
-
-    // Googleログイン・ログアウト・UIDコピー
-    window.loginWithGoogle = async () => {
-      try {
-        await signInWithPopup(auth, provider);
-        showToast('Googleアカウントでログインしました');
-      } catch (err) {
-        console.error(err);
-        // ポップアップブロック等の場合は画面切り替え方式にフォールバック
-        if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment' || err.code === 'auth/web-storage-unsupported') {
-          try {
+      window.loginWithGoogle = async () => {
+        try {
+          await signInWithPopup(auth, provider);
+        } catch (e) {
+          console.error("Popup login error:", e);
+          if (e.code === 'auth/popup-blocked' || e.code === 'auth/popup-closed-by-user' || e.code === 'auth/operation-not-supported-in-this-environment') {
+            showToast('画面を切り替えてログインします...');
             await signInWithRedirect(auth, provider);
-            return;
-          } catch (rErr) {
-            showToast(`ログイン失敗: ${rErr.code || rErr.message}`);
-            return;
+          } else {
+            showToast(`ログイン失敗: ${e.code || e.message}`);
           }
         }
-        showToast(`ログイン失敗: ${err.code || err.message}`);
-      }
-    };
+      };
 
-    // リダイレクト認証から戻ってきた際の結果を受け取る
-    getRedirectResult(auth).catch((err) => {
-      console.error('redirect result error:', err);
-      showToast(`ログイン失敗: ${err.code || err.message}`);
-    });
+      window.logoutFirebase = async () => {
+        await signOut(auth);
+        showToast('ログアウトしました');
+      };
 
-    window.logoutFirebase = async () => {
-      await signOut(auth);
-      showToast('ログアウトしました');
-    };
+      window.copyUid = () => {
+        const uid = document.getElementById('uidText').textContent;
+        navigator.clipboard.writeText(uid).then(() => showToast('UIDをコピーしました'));
+      };
 
-    window.copyMyUid = () => {
-      if (!currentFirebaseUser) return;
-      const ta = document.createElement('textarea');
-      ta.value = currentFirebaseUser.uid;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showToast('UIDをコピーしました');
-    };
+      window.syncSaveEventToCloud = async (ev) => {
+        if (!currentFirebaseUser) return;
+        await setDoc(doc(db, 'events', ev.id), { ...ev, ownerUid: ev.ownerUid || currentFirebaseUser.uid });
+      };
 
-    // 認証状態の監視 & リアルタイム購読
-    onAuthStateChanged(auth, (user) => {
-      currentFirebaseUser = user;
-      const statusEl = document.getElementById('authStatusText');
-      const uidRow = document.getElementById('authUidRow');
-      const uidText = document.getElementById('authUidText');
-      const btnLogin = document.getElementById('btnGoogleLogin');
-      const btnLogout = document.getElementById('btnGoogleLogout');
+      window.syncDeleteEventFromCloud = async (id) => {
+        if (!currentFirebaseUser) return;
+        await deleteDoc(doc(db, 'events', id));
+      };
 
-      if (unsubEvents) { unsubEvents(); unsubEvents = null; }
-      if (unsubShifts) { unsubShifts(); unsubShifts = null; }
+      window.syncSaveShiftToCloud = async (sh) => {
+        if (!currentFirebaseUser) return;
+        await setDoc(doc(db, 'shift_templates', sh.id), sh);
+      };
 
-      if (user) {
-        state.currentUser = user.uid;
-        if (statusEl) statusEl.textContent = `ログイン中：${user.displayName || user.email || 'ユーザー'}`;
-        if (uidRow) uidRow.classList.remove('hidden');
-        if (uidText) uidText.textContent = user.uid;
-        if (btnLogin) btnLogin.classList.add('hidden');
-        if (btnLogout) btnLogout.classList.remove('hidden');
+      window.syncDeleteShiftFromCloud = async (id) => {
+        if (!currentFirebaseUser) return;
+        await deleteDoc(doc(db, 'shift_templates', id));
+      };
 
-        unsubEvents = onSnapshot(collection(db, 'events'), (snap) => {
-          const list = [];
-          snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-          state.events = list;
-          renderAll();
-        }, (err) => {
-          console.error('events snapshot error:', err);
-          showToast('予定データの取得権限がありません（ルールを確認してください）');
-        });
+      window.syncThemeColorsToCloud = async (colors) => {
+        if (!currentFirebaseUser) return;
+        try {
+          await setDoc(doc(db, 'config', 'theme'), colors);
+        } catch (err) {
+          console.error('Theme save error:', err);
+          showToast(`テーマカラーの保存失敗: ${err.code || err.message}`);
+        }
+      };
 
-        unsubShifts = onSnapshot(collection(db, 'shift_templates'), (snap) => {
-          const list = [];
-          snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-          state.shiftTemplates = list;
-          renderAll();
-        }, (err) => {
-          console.error('shift_templates snapshot error:', err);
-        });
+      onAuthStateChanged(auth, (user) => {
+        currentFirebaseUser = user;
+        const badge = document.getElementById('authBadge');
+        const btnLogin = document.getElementById('btnGoogleLogin');
+        const btnLogout = document.getElementById('btnLogout');
+        const uidBox = document.getElementById('uidDisplayBox');
+        const statusEl = document.getElementById('syncStatus');
 
-        onSnapshot(doc(db, 'config', 'theme'), (snap) => {
-          if (snap.exists() && snap.data().colors) {
-            state.themeColors = { ...DEFAULT_THEME_COLORS, ...snap.data().colors };
-            try { localStorage.setItem('kimitoki_theme_colors', JSON.stringify(state.themeColors)); } catch {}
+        if (user) {
+          state.currentUser = user.uid;
+          badge.textContent = 'ログイン中';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-[#E8F3EA] text-[#3B8B4B] font-semibold';
+          btnLogin.classList.add('hidden');
+          btnLogout.classList.remove('hidden');
+          uidBox.classList.remove('hidden');
+          document.getElementById('uidText').textContent = user.uid;
+          statusEl.textContent = 'Firebaseリアルタイム同期中';
+
+          unsubEvents = onSnapshot(collection(db, 'events'), (snap) => {
+            state.events = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             renderAll();
-          }
-        }, (err) => {
-          console.error('theme snapshot error:', err);
-          showToast(`テーマカラー取得失敗: ${err.code || err.message}`);
-        });
-      } else {
-        if (statusEl) statusEl.textContent = '未ログイン（現在はローカル試用モード）';
-        if (uidRow) uidRow.classList.add('hidden');
-        if (btnLogin) btnLogin.classList.remove('hidden');
-        if (btnLogout) btnLogout.classList.add('hidden');
-      }
-    });
+          });
+
+          unsubShifts = onSnapshot(collection(db, 'shift_templates'), (snap) => {
+            if (!snap.empty) {
+              state.shiftTemplates = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+              renderAll();
+            }
+          });
+
+          unsubTheme = onSnapshot(doc(db, 'config', 'theme'), (snap) => {
+            if (snap.exists()) {
+              state.themeColors = { ...DEFAULT_THEME_COLORS, ...snap.data() };
+              try { localStorage.setItem('kimitoki_theme_colors', JSON.stringify(state.themeColors)); } catch {}
+              renderAll();
+            }
+          }, (err) => {
+            console.error('Theme read error:', err);
+          });
+        } else {
+          if (unsubEvents) unsubEvents();
+          if (unsubShifts) unsubShifts();
+          if (unsubTheme) unsubTheme();
+          badge.textContent = '未ログイン';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-[#F2ECE3] text-[#6B5D4F] font-semibold';
+          btnLogin.classList.remove('hidden');
+          btnLogout.classList.add('hidden');
+          uidBox.classList.add('hidden');
+          statusEl.textContent = '未ログイン（設定タブでログイン）';
+        }
+      });
+    } else {
+      window.loginWithGoogle = () => showToast('index.html内のfirebaseConfigを設定してください');
+    }
   </script>
 </body>
 </html>
