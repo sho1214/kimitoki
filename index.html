@@ -64,15 +64,15 @@
   </header>
 
   <!-- メインコンテンツ -->
-  <main class="flex-1 w-full max-w-4xl mx-auto px-3 py-3">
+  <main class="flex-1 w-full max-w-4xl mx-auto px-1 sm:px-3 py-2 sm:py-3">
 
     <!-- ① 月間カレンダービュー -->
-    <section id="view-month" class="space-y-3">
+    <section id="view-month" class="space-y-2">
       <!-- ワクワク カウントダウン帯 -->
-      <div id="countdownBanner" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      <div id="countdownBanner" class="flex gap-2 overflow-x-auto no-scrollbar pb-1 px-1"></div>
 
       <!-- 月ナビゲーション -->
-      <div class="flex items-center justify-between bg-[#FFFDF9] px-3 py-2 rounded-2xl border border-[#EAE1D5] shadow-sm">
+      <div class="flex items-center justify-between bg-[#FFFDF9] px-3 py-2 rounded-2xl border border-[#EAE1D5] shadow-sm mx-0.5 sm:mx-0">
         <div class="flex items-center gap-2">
           <button onclick="changeMonth(-1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
           <h2 id="monthTitle" class="text-base font-bold min-w-[110px] text-center"></h2>
@@ -88,7 +88,7 @@
       </div>
 
       <!-- シフト連続入力パレット -->
-      <div id="shiftPalette" class="hidden bg-[#FFFDF9] p-3 rounded-2xl border border-[#D98B99] shadow-sm space-y-2">
+      <div id="shiftPalette" class="hidden bg-[#FFFDF9] p-3 rounded-2xl border border-[#D98B99] shadow-sm space-y-2 mx-0.5 sm:mx-0">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-[#C96F80]">タップで連続入力中（もう一度押すと解除）</span>
           <button onclick="toggleShiftMode()" class="text-xs text-[#6B5D4F] underline">閉じる</button>
@@ -97,8 +97,8 @@
       </div>
 
       <!-- 曜日ヘッダー & カレンダー本体 -->
-      <div class="bg-[#FFFDF9] rounded-2xl border border-[#EAE1D5] shadow-sm overflow-hidden">
-        <div class="grid grid-cols-7 text-center text-xs font-bold border-b border-[#EAE1D5] py-2 bg-[#F7F1E8]">
+      <div class="bg-[#FFFDF9] rounded-none sm:rounded-2xl border-y sm:border border-[#EAE1D5] shadow-sm overflow-hidden -mx-1 sm:mx-0">
+        <div class="grid grid-cols-7 text-center text-xs font-bold border-b border-[#EAE1D5] py-1.5 bg-[#F7F1E8]">
           <div class="text-[#C85A5A]">日</div>
           <div>月</div><div>火</div><div>水</div><div>木</div><div>金</div>
           <div class="text-[#567CA3]">土</div>
@@ -110,7 +110,7 @@
     </section>
 
     <!-- ② 1日バーチカル・タイムラインビュー -->
-    <section id="view-day" class="hidden space-y-3">
+    <section id="view-day" class="hidden space-y-3 px-1 sm:px-0">
       <div class="flex items-center justify-between bg-[#FFFDF9] px-3 py-2 rounded-2xl border border-[#EAE1D5] shadow-sm">
         <button onclick="changeDay(-1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
         <div class="text-center">
@@ -150,7 +150,7 @@
     </section>
 
     <!-- ③ 候補Inboxビュー -->
-    <section id="view-inbox" class="hidden space-y-3">
+    <section id="view-inbox" class="hidden space-y-3 px-2 sm:px-0">
       <div class="flex items-center justify-between">
         <div>
           <h2 class="text-base font-bold">行きたい所・やることリスト</h2>
@@ -162,7 +162,7 @@
     </section>
 
     <!-- ④ 設定・シフトマスタ・バックアップ -->
-    <section id="view-settings" class="hidden space-y-4">
+    <section id="view-settings" class="hidden space-y-4 px-2 sm:px-0">
       <!-- Firebase接続・ログイン設定 -->
       <div class="bg-[#FFFDF9] rounded-2xl p-4 border border-[#EAE1D5] shadow-sm space-y-2.5">
         <div class="flex items-center justify-between">
@@ -357,6 +357,24 @@
 
       <textarea id="evMemo" rows="2" placeholder="メモ・場所・URLなど" class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs focus:outline-none focus:border-[#D98B99]"></textarea>
 
+      <!-- 画像添付エリア（自動で軽量リサイズして保存） -->
+      <div class="space-y-2 bg-[#FAF7F2] px-3 py-2.5 rounded-xl border border-[#EAE1D5]">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="image" class="w-4 h-4 text-[#D98B99]"></i>
+            <span>画像・スクショを添付</span>
+          </span>
+          <label class="px-2.5 py-1 rounded-lg bg-[#FFFDF9] border border-[#EAE1D5] text-[11px] font-bold cursor-pointer hover:border-[#D98B99]">
+            <span>画像を選ぶ</span>
+            <input type="file" id="evImageInput" accept="image/*" onchange="handleEventImageSelect(event)" class="hidden" />
+          </label>
+        </div>
+        <div id="evImagePreviewWrap" class="hidden relative">
+          <img id="evImagePreview" src="" alt="添付画像" class="w-full max-h-48 object-contain rounded-lg border border-[#EAE1D5] bg-white" />
+          <button type="button" onclick="clearEventImage()" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/60 text-white text-xs font-bold flex items-center justify-center">×</button>
+        </div>
+      </div>
+
       <div class="flex gap-2 pt-1">
         <button id="btnDeleteEvent" onclick="deleteCurrentEvent()" class="hidden px-4 py-2.5 rounded-xl bg-[#FCEAEA] text-[#C85A5A] text-xs font-bold">削除</button>
         <button onclick="saveEvent()" class="flex-1 py-2.5 rounded-xl bg-[#D98B99] text-white text-sm font-bold shadow-sm">保存する</button>
@@ -380,8 +398,11 @@
     </div>
   </div>
 
-  <!-- トースト通知 -->
-  <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-[#3D332B] text-white text-xs px-4 py-2 rounded-full shadow-lg font-medium"></div>
+  <!-- トースト通知（Undoボタン対応） -->
+  <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-[#3D332B] text-white text-xs px-4 py-2.5 rounded-full shadow-lg font-medium flex items-center gap-3 whitespace-nowrap">
+    <span id="toastMsg"></span>
+    <button id="toastUndoBtn" type="button" class="hidden px-2.5 py-0.5 rounded-full bg-[#D98B99] text-white font-bold text-[11px] hover:opacity-90">元に戻す</button>
+  </div>
 
   <script>
     // =========================================================
@@ -404,26 +425,38 @@
       viewMonth: TODAY.getMonth(),
       selectedDate: formatDate(TODAY),
       shiftMode: false,
-      activeShiftId: 'sh1',
+      activeShiftId: 'sh_1',
       themeColors: { ...DEFAULT_THEME_COLORS },
       holidays: {},
       shiftTemplates: [
-        { id: 'sh1', name: '早番', startTime: '08:00', endTime: '17:00' },
-        { id: 'sh2', name: '遅番', startTime: '12:00', endTime: '21:00' },
-        { id: 'sh3', name: '休', startTime: '09:00', endTime: '10:00' }
+        { id: 'sh_1', name: '早番', startTime: '07:00', endTime: '16:00' },
+        { id: 'sh_2', name: '日勤', startTime: '08:30', endTime: '17:30' },
+        { id: 'sh_3', name: '遅番', startTime: '11:00', endTime: '20:00' },
+        { id: 'sh_4', name: '休', startTime: '09:00', endTime: '18:00' }
       ],
-      events: [
-        { id: 'ev1', ownerUid: 'husband', title: '結婚記念日ディナー', date: formatDate(new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() + 5)), startTime: '19:00', endTime: '21:00', isShared: true, isCountdown: true, isInbox: false, isAllDay: false, color: '#7FB086', memo: 'いつものイタリアン' },
-        { id: 'ev2', ownerUid: 'wife', title: '美容院', date: formatDate(TODAY), startTime: '13:00', endTime: '15:00', isShared: false, isCountdown: false, isInbox: false, isAllDay: false, color: '#D98B99', memo: 'カット＆カラー' },
-        { id: 'ev3', ownerUid: 'wife', title: '箱根の温泉に行きたい', date: '', startTime: '', endTime: '', isShared: true, isCountdown: false, isInbox: true, isAllDay: false, color: '#7FB086', memo: '露天風呂付きの宿を探す' }
-      ]
+      events: []
     };
 
-    function showToast(msg) {
+    let toastTimer = null;
+    function showToast(msg, undoAction = null) {
       const el = document.getElementById('toast');
-      el.textContent = msg;
+      const msgEl = document.getElementById('toastMsg');
+      const undoBtn = document.getElementById('toastUndoBtn');
+      msgEl.textContent = msg;
+      if (undoAction) {
+        undoBtn.classList.remove('hidden');
+        undoBtn.onclick = () => {
+          undoAction();
+          el.classList.add('hidden');
+          clearTimeout(toastTimer);
+        };
+      } else {
+        undoBtn.classList.add('hidden');
+        undoBtn.onclick = null;
+      }
       el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 2400);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), undoAction ? 5000 : 2400);
     }
 
     function visibleEvents() {
@@ -544,38 +577,53 @@
       const events = visibleEvents().filter(e => !e.isInbox);
 
       for (let i = 0; i < firstDay; i++) {
-        grid.innerHTML += `<div class="min-w-0 min-h-[76px] sm:min-h-[88px] bg-[#FAF7F2]/60 border-b border-r border-[#F0E8DC]"></div>`;
+        grid.innerHTML += `<div class="min-w-0 min-h-[96px] sm:min-h-[108px] bg-[#FAF7F2]/60 border-b border-r border-[#F0E8DC]"></div>`;
       }
 
       for (let day = 1; day <= daysInMonth; day++) {
         const dateStr = `${state.viewYear}-${String(state.viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
         const holidayName = state.holidays[dateStr] || '';
+        const dayOfWeek = new Date(state.viewYear, state.viewMonth, day).getDay();
         const cell = document.createElement('div');
-        cell.className = 'min-w-0 min-h-[76px] sm:min-h-[88px] p-1 border-b border-r border-[#F0E8DC] cursor-pointer hover:bg-[#FAF5EE] transition flex flex-col gap-0.5 overflow-hidden';
+        cell.className = 'min-w-0 min-h-[96px] sm:min-h-[108px] px-0.5 py-1 border-b border-r border-[#F0E8DC] cursor-pointer hover:bg-[#FAF5EE] transition flex flex-col gap-0.5 overflow-hidden';
 
         const headerRow = document.createElement('div');
-        headerRow.className = 'flex items-center gap-1 min-w-0';
-        const num = document.createElement('div');
-        const isSunOrHoliday = new Date(state.viewYear, state.viewMonth, day).getDay() === 0 || Boolean(holidayName);
-        num.className = `text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full shrink-0 ${dateStr === todayStr ? 'bg-[#C96F80] text-white' : (isSunOrHoliday ? 'text-[#C85A5A]' : 'text-[#3D332B]')}`;
+        headerRow.className = 'flex items-center gap-0.5 min-w-0 px-0.5';
+
+        const num = document.createElement('span');
+        const isSunOrHol = dayOfWeek === 0 || Boolean(holidayName);
+        const isSat = dayOfWeek === 6 && !holidayName;
+        num.className = `text-[11px] font-bold leading-none w-5 h-5 flex items-center justify-center rounded-full shrink-0 ${
+          dateStr === todayStr
+            ? 'bg-[#D98B99] text-white'
+            : (isSunOrHol ? 'text-[#C85A5A]' : (isSat ? 'text-[#567CA3]' : 'text-[#3D332B]'))
+        }`;
         num.textContent = day;
         headerRow.appendChild(num);
+
         if (holidayName) {
           const hol = document.createElement('span');
-          hol.className = 'text-[9px] font-semibold text-[#C85A5A] truncate leading-none';
+          hol.className = 'text-[8px] font-bold text-[#C85A5A] truncate leading-none';
           hol.textContent = holidayName;
           headerRow.appendChild(hol);
         }
+
         cell.appendChild(headerRow);
 
-        const dayEvents = events.filter(e => e.date === dateStr).slice(0, 3);
-        dayEvents.forEach(ev => {
+        const dayEvents = events.filter(e => e.date === dateStr);
+        dayEvents.slice(0, 5).forEach(ev => {
           const bar = document.createElement('div');
-          bar.className = 'w-full min-w-0 text-[10px] leading-tight font-semibold text-white event-text-shadow px-1.5 py-0.5 rounded-[5px] truncate';
+          bar.className = 'w-full min-w-0 text-[10px] leading-[1.2] font-semibold text-white event-text-shadow px-1 py-[2px] rounded-[4px] truncate';
           bar.style.backgroundColor = getEventColor(ev);
           bar.textContent = ev.title;
           cell.appendChild(bar);
         });
+        if (dayEvents.length > 5) {
+          const more = document.createElement('div');
+          more.className = 'text-[9px] font-bold text-[#6B5D4F] text-center leading-none';
+          more.textContent = `+${dayEvents.length - 5}`;
+          cell.appendChild(more);
+        }
 
         let pressTimer;
         cell.addEventListener('pointerdown', () => {
@@ -657,6 +705,7 @@
           <div class="flex items-center gap-1.5">
             <span class="text-sm font-bold text-[#3D332B] truncate">${ev.title}</span>
             ${ev.isShared ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#E8F3EA] text-[#3B8B4B] font-semibold shrink-0">共有</span>' : '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#FDEFF2] text-[#B85669] font-semibold shrink-0">個人</span>'}
+            ${ev.imageData ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#FDF3E3] text-[#A66A26] font-semibold shrink-0">画像</span>' : ''}
           </div>
           <div class="text-xs text-[#6B5D4F] mt-0.5">${ev.isAllDay ? '終日' : `${ev.startTime || ''} - ${ev.endTime || ''}`}${ev.memo ? ' ・ ' + ev.memo : ''}</div>
         `;
@@ -812,7 +861,7 @@
             startTime: minutesToTime(snapped),
             endTime: minutesToTime(snapped + 60)
           });
-        }, 450);
+        }, 550);
       };
       areaEl.onpointerup = () => clearTimeout(blankTimer);
       areaEl.onpointerleave = () => clearTimeout(blankTimer);
@@ -836,6 +885,8 @@
         let origTop = startMin;
         let dragging = false;
         let holdTimer = null;
+        const origStartTime = ev.startTime;
+        const origEndTime = ev.endTime;
 
         block.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
@@ -844,32 +895,57 @@
           dragging = false;
           holdTimer = setTimeout(() => {
             dragging = true;
-            block.classList.add('ring-2', 'ring-white', 'opacity-90', 'z-20');
+            block.classList.add('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]');
             block.setPointerCapture(e.pointerId);
-          }, 250);
+            if (navigator.vibrate) navigator.vibrate(25);
+          }, 550);
         });
 
         block.addEventListener('pointermove', (e) => {
-          if (!dragging) return;
           const dy = e.clientY - startY;
+          if (!dragging) {
+            if (Math.abs(dy) > 8) {
+              clearTimeout(holdTimer);
+              holdTimer = null;
+            }
+            return;
+          }
           const nextTop = Math.max(0, Math.min(24 * 60 - duration, Math.round((origTop + dy) / 15) * 15));
           block.style.top = `${nextTop}px`;
         });
 
-        block.addEventListener('pointerup', (e) => {
+        block.addEventListener('pointerup', () => {
           clearTimeout(holdTimer);
+          holdTimer = null;
           if (dragging) {
             dragging = false;
-            block.classList.remove('ring-2', 'ring-white', 'opacity-90', 'z-20');
+            block.classList.remove('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]');
             const newStart = parseInt(block.style.top, 10);
-            ev.startTime = minutesToTime(newStart);
-            ev.endTime = minutesToTime(newStart + duration);
-            if (typeof window.syncSaveEventToCloud === 'function') window.syncSaveEventToCloud(ev);
-            renderAll();
-            showToast(`${ev.startTime} に移動しました`);
+            const newStartTime = minutesToTime(newStart);
+            const newEndTime = minutesToTime(newStart + duration);
+            if (newStartTime !== origStartTime || newEndTime !== origEndTime) {
+              ev.startTime = newStartTime;
+              ev.endTime = newEndTime;
+              if (typeof window.syncSaveEventToCloud === 'function') window.syncSaveEventToCloud(ev);
+              renderAll();
+              showToast(`${ev.startTime} に移動しました`, () => {
+                ev.startTime = origStartTime;
+                ev.endTime = origEndTime;
+                if (typeof window.syncSaveEventToCloud === 'function') window.syncSaveEventToCloud(ev);
+                renderAll();
+                showToast('移動を取り消しました');
+              });
+            }
           } else {
             openEventModal(ev);
           }
+        });
+
+        block.addEventListener('pointercancel', () => {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+          dragging = false;
+          block.classList.remove('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]');
         });
 
         areaEl.appendChild(block);
@@ -956,6 +1032,38 @@
     // =========================================================
     // モーダル処理（予定）
     // =========================================================
+    let currentModalImageUrl = '';
+
+    function handleEventImageSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 800;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          currentModalImageUrl = canvas.toDataURL('image/jpeg', 0.72);
+          document.getElementById('evImagePreview').src = currentModalImageUrl;
+          document.getElementById('evImagePreviewWrap').classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function clearEventImage() {
+      currentModalImageUrl = '';
+      document.getElementById('evImagePreview').src = '';
+      document.getElementById('evImagePreviewWrap').classList.add('hidden');
+    }
+
     function openEventModal(preset = {}) {
       const modal = document.getElementById('eventModal');
       const isEdit = Boolean(preset.id);
@@ -970,6 +1078,14 @@
       document.getElementById('evStart').value = preset.startTime || '10:00';
       document.getElementById('evEnd').value = preset.endTime || '11:00';
       document.getElementById('evMemo').value = preset.memo || '';
+      currentModalImageUrl = preset.imageData || '';
+      if (currentModalImageUrl) {
+        document.getElementById('evImagePreview').src = currentModalImageUrl;
+        document.getElementById('evImagePreviewWrap').classList.remove('hidden');
+      } else {
+        document.getElementById('evImagePreview').src = '';
+        document.getElementById('evImagePreviewWrap').classList.add('hidden');
+      }
       document.getElementById('evColor').value = preset.isShift
         ? state.themeColors.shift
         : (preset.color || (preset.isShared ? state.themeColors.shared : state.themeColors[state.currentUser] || state.themeColors.wife));
@@ -1052,7 +1168,8 @@
         startTime: document.getElementById('evStart').value,
         endTime: document.getElementById('evEnd').value,
         color: document.getElementById('evColor').value,
-        memo: document.getElementById('evMemo').value
+        memo: document.getElementById('evMemo').value,
+        imageData: currentModalImageUrl
       };
       if (id) {
         const idx = state.events.findIndex(e => e.id === id);
