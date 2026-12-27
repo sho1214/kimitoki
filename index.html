@@ -1093,7 +1093,7 @@
   <!-- Firebase SDK (Auth & Firestore 組み込み) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -1187,9 +1187,25 @@
         showToast('Googleアカウントでログインしました');
       } catch (err) {
         console.error(err);
-        showToast('ログインに失敗しました（承認済みドメインを確認してください）');
+        // ポップアップブロック等の場合は画面切り替え方式にフォールバック
+        if (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment' || err.code === 'auth/web-storage-unsupported') {
+          try {
+            await signInWithRedirect(auth, provider);
+            return;
+          } catch (rErr) {
+            showToast(`ログイン失敗: ${rErr.code || rErr.message}`);
+            return;
+          }
+        }
+        showToast(`ログイン失敗: ${err.code || err.message}`);
       }
     };
+
+    // リダイレクト認証から戻ってきた際の結果を受け取る
+    getRedirectResult(auth).catch((err) => {
+      console.error('redirect result error:', err);
+      showToast(`ログイン失敗: ${err.code || err.message}`);
+    });
 
     window.logoutFirebase = async () => {
       await signOut(auth);
