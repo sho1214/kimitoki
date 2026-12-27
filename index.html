@@ -47,6 +47,21 @@
       background-image: linear-gradient(to bottom, #EFE7DC 1px, transparent 1px);
       background-size: 100% 60px; /* 1時間 = 60px */
     }
+    /* 横スワイプ時のスライドアニメーション */
+    @keyframes slideInFromRight {
+      from { transform: translateX(36px); opacity: 0.35; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes slideInFromLeft {
+      from { transform: translateX(-36px); opacity: 0.35; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .anim-slide-next {
+      animation: slideInFromRight 0.22s ease-out;
+    }
+    .anim-slide-prev {
+      animation: slideInFromLeft 0.22s ease-out;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-20">
@@ -110,7 +125,7 @@
         <div id="calendarGrid" class="grid grid-cols-7"></div>
       </div>
 
-      <p class="text-[11px] text-[#6B5D4F] text-center">日付をタップでその日の予定リスト、長押しで新規予定を追加</p>
+      <p class="text-[11px] text-[#6B5D4F] text-center">日付をタップでその日の予定リスト、長押しで新規予定 ／ 横スワイプで月切替</p>
     </section>
 
     <!-- ② 1日バーチカル・タイムラインビュー -->
@@ -119,7 +134,7 @@
         <button onclick="changeDay(-1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
         <div class="text-center">
           <h2 id="dayTitle" class="text-sm font-bold"></h2>
-          <p class="text-[11px] text-[#6B5D4F]">長押しで予定移動 ／ 空白長押しで追加</p>
+          <p class="text-[11px] text-[#6B5D4F]">長押しで予定移動 ／ 空白長押しで追加 ／ 横スワイプで日切替</p>
         </div>
         <button onclick="changeDay(1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
       </div>
@@ -1264,7 +1279,59 @@
       window.location.replace(url.toString());
     }
 
-    // 初期描画（localStorageからテーマカラー復元＋祝日取得）
+    // 横スワイプで月／日を切り替える
+    function triggerSlideAnim(el, direction) {
+      if (!el) return;
+      el.classList.remove('anim-slide-next', 'anim-slide-prev');
+      void el.offsetWidth; // リフローさせて同じアニメーションを再再生
+      el.classList.add(direction === 'next' ? 'anim-slide-next' : 'anim-slide-prev');
+    }
+
+    function setupSwipeNavigation() {
+      const attachSwipe = (el, onPrev, onNext) => {
+        if (!el) return;
+        let startX = 0;
+        let startY = 0;
+        let tracking = false;
+
+        el.addEventListener('touchstart', (e) => {
+          if (e.touches.length !== 1) return;
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          tracking = true;
+        }, { passive: true });
+
+        el.addEventListener('touchend', (e) => {
+          if (!tracking || !e.changedTouches.length) return;
+          tracking = false;
+          const dx = e.changedTouches[0].clientX - startX;
+          const dy = e.changedTouches[0].clientY - startY;
+          // 横に60px以上、かつ縦移動の1.4倍以上動いた場合だけ切り替え
+          if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            if (dx > 0) {
+              onPrev(); // 右にスワイプ → 前月／前日
+              triggerSlideAnim(el, 'prev');
+            } else {
+              onNext(); // 左にスワイプ → 翌月／翌日
+              triggerSlideAnim(el, 'next');
+            }
+          }
+        }, { passive: true });
+      };
+
+      attachSwipe(
+        document.getElementById('calendarGrid'),
+        () => changeMonth(-1),
+        () => changeMonth(1)
+      );
+      attachSwipe(
+        document.getElementById('timelineScroll'),
+        () => changeDay(-1),
+        () => changeDay(1)
+      );
+    }
+
+    // 初期描画（localStorageからテーマカラー復元＋祝日取得＋スワイプ設定）
     window.addEventListener('DOMContentLoaded', () => {
       try {
         const savedColors = localStorage.getItem('kimitoki_theme_colors');
@@ -1273,6 +1340,7 @@
         }
       } catch {}
       loadJapaneseHolidays();
+      setupSwipeNavigation();
       switchTab('month');
     });
   </script>
