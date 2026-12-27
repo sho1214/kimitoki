@@ -360,9 +360,17 @@
         <input type="time" id="evEnd" class="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
       </div>
 
-      <div class="flex items-center justify-between text-xs px-1 font-medium">
-        <span>表示色</span>
-        <input type="color" id="evColor" class="w-8 h-8 rounded border-0 bg-transparent cursor-pointer" />
+      <div class="space-y-2 bg-[#FAF7F2] px-3 py-2.5 rounded-xl border border-[#EAE1D5]">
+        <div class="flex items-center justify-between text-xs font-semibold">
+          <span>表示色（テーマカラーから選択）</span>
+          <input type="color" id="evColor" onchange="renderModalColorPresets()" class="w-7 h-7 rounded border-0 bg-transparent cursor-pointer" />
+        </div>
+        <div class="grid grid-cols-4 gap-1.5" id="evThemeColorPresets">
+          <button type="button" onclick="selectPresetColor('husband')" data-preset="husband" class="py-1.5 rounded-lg text-[11px] font-bold text-white event-text-shadow transition">夫</button>
+          <button type="button" onclick="selectPresetColor('wife')" data-preset="wife" class="py-1.5 rounded-lg text-[11px] font-bold text-white event-text-shadow transition">妻</button>
+          <button type="button" onclick="selectPresetColor('shared')" data-preset="shared" class="py-1.5 rounded-lg text-[11px] font-bold text-white event-text-shadow transition">2人</button>
+          <button type="button" onclick="selectPresetColor('shift')" data-preset="shift" class="py-1.5 rounded-lg text-[11px] font-bold text-white event-text-shadow transition">シフト</button>
+        </div>
       </div>
 
       <textarea id="evMemo" rows="2" placeholder="メモ（持ち物・URL・場所など）" class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs focus:outline-none focus:border-[#D98B99]"></textarea>
@@ -867,6 +875,7 @@
       document.getElementById('evColor').value = preset.isShift
         ? state.themeColors.shift
         : (preset.color || (preset.isShared ? state.themeColors.shared : state.themeColors[state.currentUser] || state.themeColors.wife));
+      renderModalColorPresets();
       document.getElementById('btnDeleteEvent').classList.toggle('hidden', !isEdit);
       toggleInboxFields();
       modal.classList.remove('hidden');
@@ -879,6 +888,26 @@
     function syncModalDefaultColor() {
       const shared = document.getElementById('evShared').checked;
       document.getElementById('evColor').value = shared ? state.themeColors.shared : (state.themeColors[state.currentUser] || state.themeColors.wife);
+      renderModalColorPresets();
+    }
+
+    function renderModalColorPresets() {
+      const currentColor = (document.getElementById('evColor').value || '').toLowerCase();
+      document.querySelectorAll('#evThemeColorPresets button').forEach(btn => {
+        const key = btn.dataset.preset;
+        const c = (state.themeColors[key] || DEFAULT_THEME_COLORS[key]).toLowerCase();
+        btn.style.backgroundColor = c;
+        const active = c === currentColor;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-offset-1', active);
+        btn.classList.toggle('ring-[#3D332B]', active);
+        btn.classList.toggle('opacity-75', !active);
+      });
+    }
+
+    function selectPresetColor(key) {
+      document.getElementById('evColor').value = state.themeColors[key];
+      renderModalColorPresets();
     }
 
     function toggleInboxFields() {
