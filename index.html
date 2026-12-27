@@ -710,12 +710,13 @@
         const ok = await customConfirm(`${dateStr} には既にシフト「${existing.title}」があります。\n削除しますか？`);
         if (ok) {
           state.events = state.events.filter(e => e.id !== existing.id);
+          if (window.syncDeleteEventFromCloud) window.syncDeleteEventFromCloud(existing.id);
           renderMonthView();
           showToast('シフトを削除しました');
         }
         return;
       }
-      state.events.push({
+      const newEv = {
         id: 'ev_' + Date.now(),
         ownerUid: state.currentUser,
         isShared: true,
@@ -728,7 +729,9 @@
         memo: '',
         color: sh.color || state.themeColors.shift,
         isInbox: false
-      });
+      };
+      state.events.push(newEv);
+      if (window.syncSaveEventToCloud) window.syncSaveEventToCloud(newEv);
       if (navigator.vibrate) navigator.vibrate(15);
       renderMonthView();
     }
@@ -824,6 +827,7 @@
             const newStart = parseInt(block.style.top, 10);
             ev.startTime = minutesToTime(newStart);
             ev.endTime = minutesToTime(newStart + duration);
+            if (window.syncSaveEventToCloud) window.syncSaveEventToCloud(ev);
             renderDayView();
             showToast(`時間を ${ev.startTime}〜 に移動しました`);
           } else {
@@ -863,6 +867,7 @@
             ev.date = state.selectedDate;
             ev.startTime = '10:00';
             ev.endTime = '11:00';
+            if (window.syncSaveEventToCloud) window.syncSaveEventToCloud(ev);
             renderAll();
             showToast(`${state.selectedDate} 10:00 に配置しました`);
           };
@@ -890,7 +895,9 @@
         `;
         card.querySelector('button').onclick = () => {
           state.shiftTemplates = state.shiftTemplates.filter(s => s.id !== sh.id);
+          if (window.syncDeleteShiftFromCloud) window.syncDeleteShiftFromCloud(sh.id);
           renderAll();
+          showToast('シフト種別を削除しました');
         };
         el.appendChild(card);
       });
@@ -993,6 +1000,7 @@
     // =========================================================================
     function updateThemeColor(key, val) {
       state.themeColors[key] = val;
+      if (window.syncThemeColorsToCloud) window.syncThemeColorsToCloud(state.themeColors);
       renderAll();
     }
 
@@ -1103,12 +1111,8 @@
     const db = getFirestore(app);
     const provider = new GoogleAuthProvider();
 
-    let currentFirebaseUser = null;
-    let unsubEvents = null;
-    let unsubShifts = null;
-
-    // 予定・シフトの保存／削除をFirestoreと同期するヘルパー
-    async function syncSaveEventToCloud(ev) {
+    // 予定・シフト・テーマカラーの保存／削除をFirestoreと同期するヘルパー
+    window.syncSaveEventToCloud = async function syncSaveEventToCloud(ev) {
       if (!currentFirebaseUser) return;
       try {
         await setDoc(doc(db, 'events', ev.id), {
@@ -1120,18 +1124,18 @@
         console.error('Firestore saveEvent error:', err);
         showToast('クラウド保存に失敗しました');
       }
-    }
+    };
 
-    async function syncDeleteEventFromCloud(id) {
+    window.syncDeleteEventFromCloud = async function syncDeleteEventFromCloud(id) {
       if (!currentFirebaseUser) return;
       try {
         await deleteDoc(doc(db, 'events', id));
       } catch (err) {
         console.error('Firestore deleteEvent error:', err);
       }
-    }
+    };
 
-    async function syncSaveShiftToCloud(sh) {
+    window.syncSaveShiftToCloud = async function syncSaveShiftToCloud(sh) {
       if (!currentFirebaseUser) return;
       try {
         await setDoc(doc(db, 'shift_templates', sh.id), {
@@ -1141,19 +1145,23 @@
       } catch (err) {
         console.error('Firestore saveShift error:', err);
       }
-    }
+    };
 
-    // 既存関数をラップしてクラウド同期を有効化
-    const origSaveEvent = window.saveEvent;
-    window.saveEvent = function () {
-      const prevLen = state.events.length;
-      const editId = document.getElementById('evId').value;
-      origSaveEvent();
-      if (currentFirebaseUser) {
-        const target = editId
-          ? state.events.find(e => e.id === editId)
-          : (state.events.length > prevLen ? state.events[state.events.length - 1] : null);
-        if (target) syncSaveEventToCloud(target);
+    window.syncDeleteShiftFromCloud = async function syncDeleteShiftFromCloud(id) {
+      if (!currentFirebaseUser) return;
+      try {
+        await deleteDoc(doc(db, 'shift_templates', id));
+      } catch (err) {
+        console.error('Firestore deleteShift error:', err);
+      }
+    };
+
+    window.syncThemeColorsToCloud = async function syncThemeColorsToCloud(colors) {
+      if (!currentFirebaseUser) return;
+      try {
+        await setDoc(doc(db, 'config', 'theme'), { colors });
+      } catch (err) {
+        console.error('Firestore saveTheme error:', err);
       }
     };
 
@@ -1249,12 +1257,19 @@
         unsubShifts = onSnapshot(collection(db, 'shift_templates'), (snap) => {
           const list = [];
           snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-          if (list.length > 0) {
-            state.shiftTemplates = list;
+          state.shiftTemplates = list;
+          renderAll();
+        }, (err) => {
+          console.error('shift_templates snapshot error:', err);
+        });
+
+        onSnapshot(doc(db, 'config', 'theme'), (snap) => {
+          if (snap.exists() && snap.data().colors) {
+            state.themeColors = { ...DEFAULT_THEME_COLORS, ...snap.data().colors };
             renderAll();
           }
         }, (err) => {
-          console.error('shift_templates snapshot error:', err);
+          console.error('theme snapshot error:', err);
         });
       } else {
         if (statusEl) statusEl.textContent = '未ログイン（現在はローカル試用モード）';
