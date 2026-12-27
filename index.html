@@ -11,6 +11,10 @@
   <meta name="apple-mobile-web-app-title" content="きみとき" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#FAF7F2" />
+  <!-- キャッシュ防止（常に最新版のindex.htmlを読み込みやすくする） -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts -->
@@ -272,6 +276,19 @@
           </label>
         </div>
       </div>
+
+      <!-- アプリ強制更新（キャッシュ回避） -->
+      <div class="bg-[#FFFDF9] rounded-2xl p-4 border border-[#EAE1D5] shadow-sm space-y-2">
+        <h2 class="text-sm font-bold flex items-center gap-1.5">
+          <i data-lucide="refresh-cw" class="w-4 h-4 text-[#D98B99]"></i>
+          <span>アプリの更新</span>
+        </h2>
+        <p class="text-[11px] text-[#8C7D6E]">新しい変更が反映されないときに押すと、ログアウトせずに最新版を再読み込みします。</p>
+        <button onclick="forceReloadApp()" class="w-full py-2 rounded-xl bg-[#F2ECE3] text-[#4A3F35] text-xs font-semibold flex items-center justify-center gap-1.5 hover:opacity-80">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>最新版に更新する</span>
+        </button>
+      </div>
     </section>
   </main>
 
@@ -528,14 +545,8 @@
     }
 
     // =========================================================================
-    // ナビゲーション・ユーザー切替
+    // ナビゲーション
     // =========================================================================
-    function switchUser(u) {
-      state.currentUser = u;
-      renderAll();
-      showToast(u === 'husband' ? '夫の画面に切り替えました' : '妻の画面に切り替えました');
-    }
-
     function switchTab(tab) {
       state.currentTab = tab;
       ['Month', 'Day', 'Inbox', 'Shift', 'Settings'].forEach(name => {
@@ -919,7 +930,7 @@
       document.getElementById('evStart').value = preset.startTime || '10:00';
       document.getElementById('evEnd').value = preset.endTime || '11:00';
       document.getElementById('evMemo').value = preset.memo || '';
-      document.getElementById('evColor').value = preset.color || (preset.isShared ? state.themeColors.shared : state.themeColors[state.currentUser]);
+      document.getElementById('evColor').value = preset.color || (preset.isShared ? state.themeColors.shared : state.themeColors[state.currentUser] || state.themeColors.wife);
       document.getElementById('btnDeleteEvent').classList.toggle('hidden', !isEdit);
       toggleInboxFields();
       modal.classList.remove('hidden');
@@ -931,7 +942,7 @@
 
     function syncModalDefaultColor() {
       const shared = document.getElementById('evShared').checked;
-      document.getElementById('evColor').value = shared ? state.themeColors.shared : state.themeColors[state.currentUser];
+      document.getElementById('evColor').value = shared ? state.themeColors.shared : (state.themeColors[state.currentUser] || state.themeColors.wife);
     }
 
     function toggleInboxFields() {
@@ -962,6 +973,7 @@
       } else {
         state.events.push(payload);
       }
+      if (window.syncSaveEventToCloud) window.syncSaveEventToCloud(payload);
       closeEventModal();
       renderAll();
       showToast('予定を保存しました');
@@ -996,7 +1008,7 @@
     }
 
     // =========================================================================
-    // 設定・テーマカラー・LINE共有・バックアップ
+    // 設定・テーマカラー・LINE共有・バックアップ・強制更新
     // =========================================================================
     function updateThemeColor(key, val) {
       state.themeColors[key] = val;
@@ -1074,6 +1086,13 @@
       event.target.value = '';
     }
 
+    // キャッシュを回避して強制再読み込み（ログイン状態は維持）
+    function forceReloadApp() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('v', Date.now().toString());
+      window.location.replace(url.toString());
+    }
+
     // =========================================================================
     // 全体再描画 & 初期化
     // =========================================================================
@@ -1110,6 +1129,10 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
     const provider = new GoogleAuthProvider();
+
+    let currentFirebaseUser = null;
+    let unsubEvents = null;
+    let unsubShifts = null;
 
     // 予定・シフト・テーマカラーの保存／削除をFirestoreと同期するヘルパー
     window.syncSaveEventToCloud = async function syncSaveEventToCloud(ev) {
