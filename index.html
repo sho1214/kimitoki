@@ -1012,6 +1012,7 @@
     // =========================================================================
     function updateThemeColor(key, val) {
       state.themeColors[key] = val;
+      try { localStorage.setItem('kimitoki_theme_colors', JSON.stringify(state.themeColors)); } catch {}
       if (window.syncThemeColorsToCloud) window.syncThemeColorsToCloud(state.themeColors);
       renderAll();
     }
@@ -1106,6 +1107,12 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedColors = localStorage.getItem('kimitoki_theme_colors');
+        if (savedColors) {
+          state.themeColors = { ...DEFAULT_THEME_COLORS, ...JSON.parse(savedColors) };
+        }
+      } catch {}
       switchTab('month');
     });
   </script>
@@ -1183,8 +1190,10 @@
       if (!currentFirebaseUser) return;
       try {
         await setDoc(doc(db, 'config', 'theme'), { colors });
+        showToast('テーマカラーを保存しました');
       } catch (err) {
         console.error('Firestore saveTheme error:', err);
+        showToast(`テーマカラーの保存失敗: ${err.code || err.message}`);
       }
     };
 
@@ -1289,10 +1298,12 @@
         onSnapshot(doc(db, 'config', 'theme'), (snap) => {
           if (snap.exists() && snap.data().colors) {
             state.themeColors = { ...DEFAULT_THEME_COLORS, ...snap.data().colors };
+            try { localStorage.setItem('kimitoki_theme_colors', JSON.stringify(state.themeColors)); } catch {}
             renderAll();
           }
         }, (err) => {
           console.error('theme snapshot error:', err);
+          showToast(`テーマカラー取得失敗: ${err.code || err.message}`);
         });
       } else {
         if (statusEl) statusEl.textContent = '未ログイン（現在はローカル試用モード）';
