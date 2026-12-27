@@ -36,6 +36,10 @@
     .event-text-shadow {
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
     }
+    .event-text-dark {
+      color: #2E2925;
+      text-shadow: none;
+    }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     /* タイムラインのグリッド背景 */
@@ -303,8 +307,8 @@
   </div>
 
   <!-- 予定追加・編集モーダル -->
-  <div id="eventModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-[#FFFDF9] w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-xl space-y-3 max-h-[90vh] overflow-y-auto">
+  <div id="eventModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-start sm:items-center justify-center p-3 pt-4 sm:p-4 overflow-y-auto">
+    <div class="bg-[#FFFDF9] w-full sm:max-w-md rounded-3xl p-5 shadow-xl space-y-3 max-h-[82dvh] sm:max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 id="eventModalTitle" class="text-base font-bold">予定を追加</h3>
         <button onclick="closeEventModal()" class="p-1 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -348,10 +352,10 @@
           <input type="color" id="evColor" onchange="renderModalColorPresets()" class="w-7 h-7 rounded border-0 bg-transparent cursor-pointer" />
         </div>
         <div class="grid grid-cols-4 gap-1.5" id="evThemeColorPresets">
-          <button type="button" onclick="selectPresetColor('husband')" data-preset="husband" class="py-1.5 rounded-lg text-[11px] font-bold text-white event-text-shadow transition">夫</button>
-          <button type="button" onclick="selectPresetColor('wife')" data-preset="wife" class="py-1.5 rounded-lg text-[11px] font-bold text-white event-text-shadow transition">妻</button>
-          <button type="button" onclick="selectPresetColor('shared')" data-preset="shared" class="py-1.5 rounded-lg text-[11px] font-bold text-white event-text-shadow transition">2人</button>
-          <button type="button" onclick="selectPresetColor('shift')" data-preset="shift" class="py-1.5 rounded-lg text-[11px] font-bold text-white event-text-shadow transition">シフト</button>
+          <button type="button" onclick="selectPresetColor('husband')" data-preset="husband" class="py-1.5 rounded-lg text-[11px] font-bold event-text-dark transition">夫</button>
+          <button type="button" onclick="selectPresetColor('wife')" data-preset="wife" class="py-1.5 rounded-lg text-[11px] font-bold event-text-dark transition">妻</button>
+          <button type="button" onclick="selectPresetColor('shared')" data-preset="shared" class="py-1.5 rounded-lg text-[11px] font-bold event-text-dark transition">2人</button>
+          <button type="button" onclick="selectPresetColor('shift')" data-preset="shift" class="py-1.5 rounded-lg text-[11px] font-bold event-text-dark transition">シフト</button>
         </div>
       </div>
 
@@ -383,7 +387,7 @@
   </div>
 
   <!-- シフトマスタ追加モーダル（色はテーマカラー「シフト」に統一） -->
-  <div id="shiftModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+  <div id="shiftModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-start sm:items-center justify-center p-4 pt-12 sm:pt-4 overflow-y-auto">
     <div class="bg-[#FFFDF9] w-full max-w-xs rounded-3xl p-5 shadow-xl space-y-3">
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold">シフトスタンプを追加</h3>
@@ -613,7 +617,7 @@
         const dayEvents = events.filter(e => e.date === dateStr);
         dayEvents.slice(0, 5).forEach(ev => {
           const bar = document.createElement('div');
-          bar.className = 'w-full min-w-0 text-[10px] leading-[1.2] font-semibold text-white event-text-shadow px-1 py-[2px] rounded-[4px] truncate';
+          bar.className = 'w-full min-w-0 text-[10px] leading-[1.2] font-semibold event-text-dark px-1 py-[2px] rounded-[4px] truncate';
           bar.style.backgroundColor = getEventColor(ev);
           bar.textContent = ev.title;
           cell.appendChild(bar);
@@ -737,7 +741,7 @@
       const container = document.getElementById('shiftPaletteButtons');
       container.innerHTML = state.shiftTemplates.map(s => `
         <button onclick="state.activeShiftId='${s.id}'; renderShiftPalette();"
-          class="px-3 py-1.5 rounded-full text-xs font-bold border-2 transition ${state.activeShiftId === s.id ? 'border-[#3D332B] scale-105' : 'border-transparent opacity-80'} text-white event-text-shadow"
+          class="px-3 py-1.5 rounded-full text-xs font-bold border-2 transition ${state.activeShiftId === s.id ? 'border-[#3D332B] scale-105' : 'border-transparent opacity-80'} event-text-dark"
           style="background:${state.themeColors.shift}">
           ${s.name}
         </button>
@@ -838,7 +842,7 @@
           allDayList.innerHTML = '';
           allDayEvents.forEach(ev => {
             const chip = document.createElement('button');
-            chip.className = 'px-2.5 py-1 rounded-lg text-xs font-bold text-white event-text-shadow shadow-sm hover:opacity-90 transition truncate max-w-full';
+            chip.className = 'px-2.5 py-1 rounded-lg text-xs font-bold event-text-dark shadow-sm hover:opacity-90 transition truncate max-w-full';
             chip.style.backgroundColor = getEventColor(ev);
             chip.textContent = ev.title;
             chip.onclick = () => openEventModal(ev);
@@ -872,13 +876,13 @@
         const duration = endMin - startMin;
 
         const block = document.createElement('div');
-        block.className = 'absolute left-1.5 right-1.5 rounded-xl px-2.5 py-1.5 text-white event-text-shadow shadow-sm cursor-pointer overflow-hidden flex flex-col justify-start touch-none';
+        block.className = 'absolute left-1.5 right-1.5 rounded-xl px-2.5 py-1.5 event-text-dark shadow-sm cursor-pointer overflow-hidden flex flex-col justify-start touch-none';
         block.style.top = `${startMin}px`;
         block.style.height = `${duration}px`;
         block.style.backgroundColor = getEventColor(ev);
         block.innerHTML = `
           <div class="text-xs font-bold truncate leading-tight">${ev.title}</div>
-          <div class="text-[10px] opacity-90 truncate">${ev.startTime || ''} - ${ev.endTime || ''}</div>
+          <div class="text-[10px] opacity-80 truncate">${ev.startTime || ''} - ${ev.endTime || ''}</div>
         `;
 
         let startY = 0;
@@ -1013,7 +1017,7 @@
         row.className = 'flex items-center justify-between bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]';
         row.innerHTML = `
           <div class="flex items-center gap-2.5">
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold text-white event-text-shadow" style="background:${state.themeColors.shift}">${s.name}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold event-text-dark" style="background:${state.themeColors.shift}">${s.name}</span>
             <span class="text-xs text-[#6B5D4F]">${s.startTime || ''} - ${s.endTime || ''}</span>
           </div>
           <button onclick="deleteShiftTemplate('${s.id}')" class="text-xs text-[#C85A5A] font-semibold px-2 py-1 rounded-lg hover:bg-[#FCEAEA]">削除</button>
