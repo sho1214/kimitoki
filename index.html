@@ -125,7 +125,7 @@
         <div id="calendarGrid" class="grid grid-cols-7"></div>
       </div>
 
-      <p class="text-[11px] text-[#6B5D4F] text-center">日付をタップでその日の予定リスト、長押しで新規予定 ／ 横スワイプで月切替</p>
+      <p class="text-[11px] text-[#6B5D4F] text-center">日付をタップでその日の予定リスト ／ 横スワイプで月切替</p>
     </section>
 
     <!-- ② 1日バーチカル・タイムラインビュー -->
@@ -216,11 +216,11 @@
         </h2>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-medium">
           <label class="flex items-center justify-between bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]">
-            <span>夫の予定</span>
+            <span>Shoの予定</span>
             <input type="color" id="colorHusband" onchange="updateThemeColor('husband', this.value)" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
           </label>
           <label class="flex items-center justify-between bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]">
-            <span>妻の予定</span>
+            <span>Miyuの予定</span>
             <input type="color" id="colorWife" onchange="updateThemeColor('wife', this.value)" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent" />
           </label>
           <label class="flex items-center justify-between bg-[#FAF7F2] px-3 py-2 rounded-xl border border-[#EAE1D5]">
@@ -367,8 +367,8 @@
           <input type="color" id="evColor" onchange="renderModalColorPresets()" class="w-7 h-7 rounded border-0 bg-transparent cursor-pointer" />
         </div>
         <div class="grid grid-cols-4 gap-1.5" id="evThemeColorPresets">
-          <button type="button" onclick="selectPresetColor('husband')" data-preset="husband" class="py-1.5 rounded-lg text-[11px] font-bold event-text-dark transition">夫</button>
-          <button type="button" onclick="selectPresetColor('wife')" data-preset="wife" class="py-1.5 rounded-lg text-[11px] font-bold event-text-dark transition">妻</button>
+          <button type="button" onclick="selectPresetColor('husband')" data-preset="husband" class="py-1.5 rounded-lg text-[11px] font-bold event-text-dark transition">Sho</button>
+          <button type="button" onclick="selectPresetColor('wife')" data-preset="wife" class="py-1.5 rounded-lg text-[11px] font-bold event-text-dark transition">Miyu</button>
           <button type="button" onclick="selectPresetColor('shared')" data-preset="shared" class="py-1.5 rounded-lg text-[11px] font-bold event-text-dark transition">2人</button>
           <button type="button" onclick="selectPresetColor('shift')" data-preset="shift" class="py-1.5 rounded-lg text-[11px] font-bold event-text-dark transition">シフト</button>
         </div>
@@ -644,25 +644,29 @@
           cell.appendChild(more);
         }
 
-        let pressTimer;
-        cell.addEventListener('pointerdown', () => {
-          pressTimer = setTimeout(() => {
-            pressTimer = null;
-            openEventModal({ date: dateStr });
-          }, 500);
+        let pStartX = 0;
+        let pStartY = 0;
+        let moved = false;
+        cell.addEventListener('pointerdown', (e) => {
+          pStartX = e.clientX;
+          pStartY = e.clientY;
+          moved = false;
         });
-        cell.addEventListener('pointerup', () => {
-          if (pressTimer) {
-            clearTimeout(pressTimer);
-            if (state.shiftMode) {
-              applyShiftStamp(dateStr);
-            } else {
-              state.selectedDate = dateStr;
-              openDayListModal(dateStr);
-            }
+        cell.addEventListener('pointermove', (e) => {
+          if (Math.abs(e.clientX - pStartX) > 10 || Math.abs(e.clientY - pStartY) > 10) {
+            moved = true;
           }
         });
-        cell.addEventListener('pointerleave', () => clearTimeout(pressTimer));
+        cell.addEventListener('pointerup', () => {
+          if (moved) return; // スワイプ中はポップアップを開かない
+          if (state.shiftMode) {
+            applyShiftStamp(dateStr);
+          } else {
+            state.selectedDate = dateStr;
+            openDayListModal(dateStr);
+          }
+        });
+        cell.addEventListener('pointercancel', () => { moved = true; });
         grid.appendChild(cell);
       }
       renderShiftPalette();
