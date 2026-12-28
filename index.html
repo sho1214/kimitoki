@@ -64,10 +64,10 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col pb-20">
+<body class="h-[100dvh] overflow-hidden flex flex-col pb-20">
 
   <!-- ヘッダー -->
-  <header class="sticky top-0 z-30 bg-[#FAF7F2]/95 backdrop-blur-sm border-b border-[#EAE1D5] px-4 py-2.5 flex items-center justify-between">
+  <header class="sticky top-0 z-30 bg-[#FAF7F2]/95 backdrop-blur-sm border-b border-[#EAE1D5] px-4 py-2.5 flex items-center justify-between shrink-0">
     <div class="flex items-center gap-2">
       <img src="./icon.svg" alt="きみとき" class="w-8 h-8 rounded-lg shadow-sm" />
       <div>
@@ -83,15 +83,15 @@
   </header>
 
   <!-- メインコンテンツ -->
-  <main class="flex-1 w-full max-w-4xl mx-auto px-1 sm:px-3 py-2 sm:py-3">
+  <main class="flex-1 min-h-0 flex flex-col w-full max-w-4xl mx-auto px-1 sm:px-3 py-1.5 sm:py-3">
 
     <!-- ① 月間カレンダービュー -->
-    <section id="view-month" class="space-y-2">
+    <section id="view-month" class="flex-1 min-h-0 flex flex-col gap-1.5">
       <!-- ワクワク カウントダウン帯 -->
-      <div id="countdownBanner" class="flex gap-2 overflow-x-auto no-scrollbar pb-1 px-1"></div>
+      <div id="countdownBanner" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5 px-1 shrink-0"></div>
 
       <!-- 月ナビゲーション -->
-      <div class="flex items-center justify-between bg-[#FFFDF9] px-3 py-2 rounded-2xl border border-[#EAE1D5] shadow-sm mx-0.5 sm:mx-0">
+      <div class="flex items-center justify-between bg-[#FFFDF9] px-3 py-2 rounded-2xl border border-[#EAE1D5] shadow-sm mx-0.5 sm:mx-0 shrink-0">
         <div class="flex items-center gap-2">
           <button onclick="changeMonth(-1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
           <h2 id="monthTitle" class="text-base font-bold min-w-[110px] text-center"></h2>
@@ -107,7 +107,7 @@
       </div>
 
       <!-- シフト連続入力パレット -->
-      <div id="shiftPalette" class="hidden bg-[#FFFDF9] p-3 rounded-2xl border border-[#D98B99] shadow-sm space-y-2 mx-0.5 sm:mx-0">
+      <div id="shiftPalette" class="hidden bg-[#FFFDF9] p-2.5 rounded-2xl border border-[#D98B99] shadow-sm space-y-1.5 mx-0.5 sm:mx-0 shrink-0">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-[#C96F80]">タップで連続入力中（もう一度押すと解除）</span>
           <button onclick="toggleShiftMode()" class="text-xs text-[#6B5D4F] underline">閉じる</button>
@@ -116,13 +116,13 @@
       </div>
 
       <!-- 曜日ヘッダー & カレンダー本体 -->
-      <div class="bg-[#FFFDF9] rounded-none sm:rounded-2xl border-y sm:border border-[#EAE1D5] shadow-sm overflow-hidden -mx-1 sm:mx-0">
-        <div class="grid grid-cols-7 text-center text-xs font-bold border-b border-[#EAE1D5] py-1.5 bg-[#F7F1E8]">
+      <div class="flex-1 min-h-0 flex flex-col bg-[#FFFDF9] rounded-none sm:rounded-2xl border-y sm:border border-[#EAE1D5] shadow-sm overflow-hidden -mx-1 sm:mx-0">
+        <div class="grid grid-cols-7 text-center text-xs font-bold border-b border-[#EAE1D5] py-1.5 bg-[#F7F1E8] shrink-0">
           <div class="text-[#C85A5A]">日</div>
           <div>月</div><div>火</div><div>水</div><div>木</div><div>金</div>
           <div class="text-[#567CA3]">土</div>
         </div>
-        <div id="calendarGrid" class="grid grid-cols-7"></div>
+        <div id="calendarGrid" class="flex-1 min-h-0 grid grid-cols-7 auto-rows-fr"></div>
       </div>
     </section>
 
@@ -556,6 +556,11 @@
     // =========================================================
     function switchTab(tab) {
       state.currentTab = tab;
+      // 月表示のときだけ縦スクロールを無効化して1画面にぴったり収める
+      const isMonth = tab === 'month';
+      document.body.classList.toggle('h-[100dvh]', isMonth);
+      document.body.classList.toggle('overflow-hidden', isMonth);
+      document.body.classList.toggle('min-h-screen', !isMonth);
       ['month', 'day', 'inbox', 'settings'].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
       });
@@ -651,7 +656,7 @@
       const events = visibleEvents().filter(e => !e.isInbox);
 
       for (let i = 0; i < firstDay; i++) {
-        grid.innerHTML += `<div class="min-w-0 min-h-[82px] sm:min-h-[96px] bg-[#FAF7F2]/60 border-b border-r border-[#F0E8DC]"></div>`;
+        grid.innerHTML += `<div class="min-w-0 min-h-0 bg-[#FAF7F2]/60 border-b border-r border-[#F0E8DC]"></div>`;
       }
 
       for (let day = 1; day <= daysInMonth; day++) {
@@ -659,7 +664,7 @@
         const holidayName = state.holidays[dateStr] || '';
         const dayOfWeek = new Date(state.viewYear, state.viewMonth, day).getDay();
         const cell = document.createElement('div');
-        cell.className = 'min-w-0 min-h-[82px] sm:min-h-[96px] px-0.5 py-1 border-b border-r border-[#F0E8DC] cursor-pointer hover:bg-[#FAF5EE] transition flex flex-col gap-0.5 overflow-hidden';
+        cell.className = 'min-w-0 min-h-0 px-0.5 py-0.5 border-b border-r border-[#F0E8DC] cursor-pointer hover:bg-[#FAF5EE] transition flex flex-col gap-0.5 overflow-hidden';
 
         const headerRow = document.createElement('div');
         headerRow.className = 'flex items-center gap-0.5 min-w-0 px-0.5';
