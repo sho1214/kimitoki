@@ -1090,6 +1090,19 @@
         let holdTimer = null;
         const origStartTime = ev.startTime;
         const origEndTime = ev.endTime;
+        const timelineScrollEl = document.getElementById('timelineScroll');
+
+        const cancelHold = () => {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        };
+
+        // スマホのスクロール判定より先にドラッグ中の移動を保護
+        block.addEventListener('touchmove', (e) => {
+          if (dragging) {
+            e.preventDefault();
+          }
+        }, { passive: false });
 
         block.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
@@ -1102,9 +1115,10 @@
             holdTimer = setTimeout(() => {
               dragging = true;
               block.classList.add('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]', 'touch-none');
+              if (timelineScrollEl) timelineScrollEl.style.overflowY = 'hidden';
               block.setPointerCapture(e.pointerId);
               if (navigator.vibrate) navigator.vibrate(25);
-            }, 550);
+            }, 350);
           }
         });
 
@@ -1112,10 +1126,9 @@
           const dy = e.clientY - startY;
           const dx = e.clientX - startX;
           if (!dragging) {
-            if (Math.abs(dy) > 8 || Math.abs(dx) > 8) {
+            if (Math.abs(dy) > 12 || Math.abs(dx) > 12) {
               moved = true;
-              clearTimeout(holdTimer);
-              holdTimer = null;
+              cancelHold();
             }
             return;
           }
@@ -1125,8 +1138,8 @@
         });
 
         block.addEventListener('pointerup', () => {
-          clearTimeout(holdTimer);
-          holdTimer = null;
+          cancelHold();
+          if (timelineScrollEl) timelineScrollEl.style.overflowY = '';
           if (dragging) {
             dragging = false;
             block.classList.remove('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]', 'touch-none');
@@ -1152,8 +1165,8 @@
         });
 
         block.addEventListener('pointercancel', () => {
-          clearTimeout(holdTimer);
-          holdTimer = null;
+          cancelHold();
+          if (timelineScrollEl) timelineScrollEl.style.overflowY = '';
           dragging = false;
           moved = true;
           block.classList.remove('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]', 'touch-none');
