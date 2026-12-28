@@ -13,12 +13,4 @@
 "sizes": "180x180 192x192 512x512",
 "type": "image/jpeg",
 "purpose": "any maskable"
-},
-{
-"src": "./kimitoki_touch_icon.jpg",
-"sizes": "any",
-"type": "image/jpeg",
-"purpose": "any maskable"
-}
-]
 }
