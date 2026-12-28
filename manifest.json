@@ -15,9 +15,9 @@
 "purpose": "any maskable"
 },
 {
-"src": "./icon.svg",
+"src": "./kimitoki_touch_icon.jpg",
 "sizes": "any",
-"type": "image/svg+xml",
+"type": "image/jpeg",
 "purpose": "any maskable"
 }
 ]
