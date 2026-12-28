@@ -122,7 +122,7 @@
           <div>月</div><div>火</div><div>水</div><div>木</div><div>金</div>
           <div class="text-[#567CA3]">土</div>
         </div>
-        <div id="calendarGrid" class="flex-1 min-h-0 grid grid-cols-7 auto-rows-fr"></div>
+        <div id="calendarGrid" class="flex-1 min-h-0 flex flex-col"></div>
       </div>
     </section>
 
@@ -624,7 +624,7 @@
     }
 
     // =========================================================
-    // ① 月間カレンダー描画
+    // ① 月間カレンダー描画（週ごとの行＋複数日跨ぎバー対応）
     // =========================================================
     function changeMonth(delta) {
       state.viewMonth += delta;
@@ -653,82 +653,178 @@
       const firstDay = new Date(state.viewYear, state.viewMonth, 1).getDay();
       const daysInMonth = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
       const todayStr = formatDate(TODAY);
-      const events = visibleEvents().filter(e => !e.isInbox);
+      const events = visibleEvents().filter(e => !e.isInbox && e.date);
 
-      for (let i = 0; i < firstDay; i++) {
-        grid.innerHTML += `<div class="min-w-0 min-h-0 bg-[#FAF7F2]/60 border-b border-r border-[#F0E8DC]"></div>`;
-      }
+      // 週ごとの配列を作成
+      const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+      const numWeeks = totalCells / 7;
 
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dateStr = `${state.viewYear}-${String(state.viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        const holidayName = state.holidays[dateStr] || '';
-        const dayOfWeek = new Date(state.viewYear, state.viewMonth, day).getDay();
-        const cell = document.createElement('div');
-        cell.className = 'min-w-0 min-h-0 px-0.5 py-0.5 border-b border-r border-[#F0E8DC] cursor-pointer hover:bg-[#FAF5EE] transition flex flex-col gap-0.5 overflow-hidden';
-
-        const headerRow = document.createElement('div');
-        headerRow.className = 'flex items-center gap-0.5 min-w-0 px-0.5';
-
-        const num = document.createElement('span');
-        const isSunOrHol = dayOfWeek === 0 || Boolean(holidayName);
-        const isSat = dayOfWeek === 6 && !holidayName;
-        num.className = `text-[11px] font-bold leading-none w-5 h-5 flex items-center justify-center rounded-full shrink-0 ${
-          dateStr === todayStr
-            ? 'bg-[#D98B99] text-white'
-            : (isSunOrHol ? 'text-[#C85A5A]' : (isSat ? 'text-[#567CA3]' : 'text-[#3D332B]'))
-        }`;
-        num.textContent = day;
-        headerRow.appendChild(num);
-
-        cell.appendChild(headerRow);
-
-        if (holidayName) {
-          const hol = document.createElement('div');
-          hol.className = 'w-full min-w-0 text-[6.5px] font-bold text-[#C85A5A] leading-none tracking-tighter whitespace-nowrap overflow-hidden px-[1px]';
-          hol.textContent = holidayName;
-          cell.appendChild(hol);
-        }
-
-        const dayEvents = events.filter(e => isEventOnDate(e, dateStr));
-        dayEvents.slice(0, 5).forEach(ev => {
-          const bar = document.createElement('div');
-          bar.className = 'w-full min-w-0 text-[8.5px] leading-[1.15] tracking-tighter font-semibold event-text-dark px-[2px] py-[1.5px] rounded-[3px] whitespace-nowrap overflow-hidden';
-          bar.style.backgroundColor = getEventColor(ev);
-          bar.textContent = ev.title;
-          cell.appendChild(bar);
-        });
-        if (dayEvents.length > 5) {
-          const more = document.createElement('div');
-          more.className = 'text-[9px] font-bold text-[#6B5D4F] text-center leading-none';
-          more.textContent = `+${dayEvents.length - 5}`;
-          cell.appendChild(more);
-        }
-
-        let pStartX = 0;
-        let pStartY = 0;
-        let moved = false;
-        cell.addEventListener('pointerdown', (e) => {
-          pStartX = e.clientX;
-          pStartY = e.clientY;
-          moved = false;
-        });
-        cell.addEventListener('pointermove', (e) => {
-          if (Math.abs(e.clientX - pStartX) > 10 || Math.abs(e.clientY - pStartY) > 10) {
-            moved = true;
-          }
-        });
-        cell.addEventListener('pointerup', () => {
-          if (moved) return; // スワイプ中はポップアップを開かない
-          if (state.shiftMode) {
-            applyShiftStamp(dateStr);
+      for (let w = 0; w < numWeeks; w++) {
+        const weekDates = [];
+        for (let d = 0; d < 7; d++) {
+          const dayNum = w * 7 + d - firstDay + 1;
+          if (dayNum < 1 || dayNum > daysInMonth) {
+            weekDates.push(null);
           } else {
-            state.selectedDate = dateStr;
-            openDayListModal(dateStr);
+            weekDates.push(`${state.viewYear}-${String(state.viewMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`);
           }
+        }
+
+        const weekRow = document.createElement('div');
+        weekRow.className = 'flex-1 min-h-0 relative flex flex-col border-b border-[#F0E8DC]';
+
+        // 背景グリッド（7日分のタップ判定・日付・祝日）
+        const bgGrid = document.createElement('div');
+        bgGrid.className = 'absolute inset-0 grid grid-cols-7';
+
+        weekDates.forEach((dateStr, dayIdx) => {
+          const cell = document.createElement('div');
+          if (!dateStr) {
+            cell.className = 'min-w-0 min-h-0 bg-[#FAF7F2]/60 border-r border-[#F0E8DC] last:border-r-0';
+            bgGrid.appendChild(cell);
+            return;
+          }
+
+          const day = parseInt(dateStr.split('-')[2], 10);
+          const holidayName = state.holidays[dateStr] || '';
+          const isSunOrHol = dayIdx === 0 || Boolean(holidayName);
+          const isSat = dayIdx === 6 && !holidayName;
+
+          cell.className = 'min-w-0 min-h-0 px-0.5 py-0.5 border-r border-[#F0E8DC] last:border-r-0 cursor-pointer hover:bg-[#FAF5EE] transition flex flex-col gap-0.5 overflow-hidden';
+
+          const headerRow = document.createElement('div');
+          headerRow.className = 'flex items-center gap-0.5 min-w-0 px-0.5';
+
+          const num = document.createElement('span');
+          num.className = `text-[11px] font-bold leading-none w-5 h-5 flex items-center justify-center rounded-full shrink-0 ${
+            dateStr === todayStr
+              ? 'bg-[#D98B99] text-white'
+              : (isSunOrHol ? 'text-[#C85A5A]' : (isSat ? 'text-[#567CA3]' : 'text-[#3D332B]'))
+          }`;
+          num.textContent = day;
+          headerRow.appendChild(num);
+          cell.appendChild(headerRow);
+
+          if (holidayName) {
+            const hol = document.createElement('div');
+            hol.className = 'w-full min-w-0 text-[6.5px] font-bold text-[#C85A5A] leading-none tracking-tighter whitespace-nowrap overflow-hidden px-[1px]';
+            hol.textContent = holidayName;
+            cell.appendChild(hol);
+          }
+
+          let pStartX = 0;
+          let pStartY = 0;
+          let moved = false;
+          cell.addEventListener('pointerdown', (e) => {
+            pStartX = e.clientX;
+            pStartY = e.clientY;
+            moved = false;
+          });
+          cell.addEventListener('pointermove', (e) => {
+            if (Math.abs(e.clientX - pStartX) > 10 || Math.abs(e.clientY - pStartY) > 10) {
+              moved = true;
+            }
+          });
+          cell.addEventListener('pointerup', () => {
+            if (moved) return;
+            if (state.shiftMode) {
+              applyShiftStamp(dateStr);
+            } else {
+              state.selectedDate = dateStr;
+              openDayListModal(dateStr);
+            }
+          });
+          cell.addEventListener('pointercancel', () => { moved = true; });
+          bgGrid.appendChild(cell);
         });
-        cell.addEventListener('pointercancel', () => { moved = true; });
-        grid.appendChild(cell);
+        weekRow.appendChild(bgGrid);
+
+        // 予定バーを描画するレイヤー（日付・祝日の下）
+        const validDates = weekDates.filter(Boolean);
+        if (validDates.length > 0) {
+          const weekStartStr = validDates[0];
+          const weekEndStr = validDates[validDates.length - 1];
+
+          // この週に重なる予定を抽出し、複数日・期間長い順→開始日順で並べる
+          const weekEvents = events
+            .filter(ev => {
+              const s = ev.date;
+              const e = (ev.endDate && ev.endDate >= s) ? ev.endDate : s;
+              return s <= weekEndStr && e >= weekStartStr;
+            })
+            .map(ev => {
+              const s = ev.date;
+              const e = (ev.endDate && ev.endDate >= s) ? ev.endDate : s;
+              const dispStart = s < weekStartStr ? weekStartStr : s;
+              const dispEnd = e > weekEndStr ? weekEndStr : e;
+              const startCol = weekDates.indexOf(dispStart);
+              const endCol = weekDates.indexOf(dispEnd);
+              return {
+                ev,
+                startCol,
+                endCol,
+                span: endCol - startCol + 1,
+                continuesLeft: s < weekStartStr,
+                continuesRight: e > weekEndStr,
+                isMulti: e > s
+              };
+            })
+            .filter(item => item.startCol >= 0 && item.endCol >= 0)
+            .sort((a, b) => {
+              if (b.isMulti !== a.isMulti) return b.isMulti ? 1 : -1;
+              if (b.span !== a.span) return b.span - a.span;
+              return a.startCol - b.startCol;
+            });
+
+          // 行（レーン）割り当て（同じ行で重ならないように配置）
+          const lanes = [];
+          weekEvents.forEach(item => {
+            let laneIdx = lanes.findIndex(lane =>
+              lane.every(other => item.endCol < other.startCol || item.startCol > other.endCol)
+            );
+            if (laneIdx === -1) {
+              laneIdx = lanes.length;
+              lanes.push([]);
+            }
+            item.lane = laneIdx;
+            lanes[laneIdx].push(item);
+          });
+
+          const maxLanes = 4;
+          const hasHolidayInWeek = validDates.some(d => Boolean(state.holidays[d]));
+          const eventsLayer = document.createElement('div');
+          eventsLayer.className = `relative z-10 pointer-events-none flex flex-col gap-[2px] px-0 ${hasHolidayInWeek ? 'mt-[30px]' : 'mt-[23px]'}`;
+
+          lanes.slice(0, maxLanes).forEach(laneItems => {
+            const laneRow = document.createElement('div');
+            laneRow.className = 'grid grid-cols-7 gap-x-0.5';
+
+            laneItems.forEach(item => {
+              const bar = document.createElement('div');
+              const roundL = item.continuesLeft ? 'rounded-l-none' : 'rounded-l-[3px]';
+              const roundR = item.continuesRight ? 'rounded-r-none' : 'rounded-r-[3px]';
+              bar.className = `min-w-0 text-[8.5px] leading-[1.2] tracking-tighter font-semibold event-text-dark px-[3px] py-[1px] whitespace-nowrap overflow-hidden ${roundL} ${roundR}`;
+              bar.style.gridColumn = `${item.startCol + 1} / span ${item.span}`;
+              bar.style.backgroundColor = getEventColor(item.ev);
+              bar.textContent = item.ev.title;
+              laneRow.appendChild(bar);
+            });
+            eventsLayer.appendChild(laneRow);
+          });
+
+          if (lanes.length > maxLanes) {
+            const moreRow = document.createElement('div');
+            moreRow.className = 'text-[8px] font-bold text-[#6B5D4F] text-right pr-1 leading-none';
+            moreRow.textContent = `+${lanes.length - maxLanes}`;
+            eventsLayer.appendChild(moreRow);
+          }
+
+          weekRow.appendChild(eventsLayer);
+        }
+
+        grid.appendChild(weekRow);
       }
+
       renderShiftPalette();
     }
 
