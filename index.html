@@ -726,8 +726,13 @@
       state.selectedDate = dateStr;
       renderDayListModal();
       window._justOpenedDayList = true;
-      setTimeout(() => { window._justOpenedDayList = false; }, 350);
-      document.getElementById('dayListModal').classList.remove('hidden');
+      const modal = document.getElementById('dayListModal');
+      modal.classList.add('pointer-events-none');
+      modal.classList.remove('hidden');
+      setTimeout(() => {
+        window._justOpenedDayList = false;
+        modal.classList.remove('pointer-events-none');
+      }, 350);
       lucide.createIcons();
     }
 
