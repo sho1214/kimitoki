@@ -348,21 +348,28 @@
       <div id="evDateTimeFields" class="space-y-2">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 flex-1 min-w-0">
-            <span class="text-[11px] font-bold text-[#6B5D4F] shrink-0">開始</span>
+            <span id="evDateLabel" class="text-[11px] font-bold text-[#6B5D4F] shrink-0">日付</span>
             <input type="date" id="evDate" onchange="syncEndDateMin()" class="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
           </div>
           <button type="button" id="btnToggleAllDay" onclick="toggleAllDayButton()" class="px-3 py-2 rounded-xl border border-[#EAE1D5] bg-[#FAF7F2] text-[#3D332B] text-xs font-bold shrink-0 transition">
             終日
           </button>
         </div>
-        <div class="flex items-center gap-1.5">
+        <div id="evEndDateRow" class="hidden flex items-center gap-1.5">
           <span class="text-[11px] font-bold text-[#6B5D4F] shrink-0">終了</span>
           <input type="date" id="evEndDate" class="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
         </div>
-        <div id="evTimeInputs" class="grid grid-cols-3 gap-2">
-          <input type="time" id="evStart" class="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
-          <span class="flex items-center justify-center text-xs text-[#6B5D4F]">〜</span>
-          <input type="time" id="evEnd" class="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
+        <div id="evTimeInputs" class="space-y-1.5">
+          <div class="grid grid-cols-3 gap-2">
+            <input type="time" id="evStart" onchange="onStartTimeChange(this.value)" class="px-2.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
+            <span class="flex items-center justify-center text-xs text-[#6B5D4F]">〜</span>
+            <input type="time" id="evEnd" onchange="onEndTimeChange(this.value)" class="px-2.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input type="text" id="evStartText" inputmode="numeric" placeholder="例 09:30" onblur="applyTimeTextInput('start')" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#EAE1D5] text-[11px] text-center focus:outline-none focus:border-[#D98B99]" />
+            <span class="flex items-center justify-center text-[10px] text-[#6B5D4F]">直接入力</span>
+            <input type="text" id="evEndText" inputmode="numeric" placeholder="例 10:30" onblur="applyTimeTextInput('end')" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#EAE1D5] text-[11px] text-center focus:outline-none focus:border-[#D98B99]" />
+          </div>
         </div>
       </div>
       <input type="checkbox" id="evIsAllDay" class="hidden" />
@@ -1179,6 +1186,8 @@
       document.getElementById('evEndDate').min = startVal;
       document.getElementById('evStart').value = preset.startTime || '10:00';
       document.getElementById('evEnd').value = preset.endTime || '11:00';
+      document.getElementById('evStartText').value = preset.startTime || '10:00';
+      document.getElementById('evEndText').value = preset.endTime || '11:00';
       document.getElementById('evMemo').value = preset.memo || '';
       currentModalImageUrl = preset.imageData || '';
       if (currentModalImageUrl) {
@@ -1212,6 +1221,8 @@
       const isAllDay = document.getElementById('evIsAllDay').checked;
       const btn = document.getElementById('btnToggleAllDay');
       const timeInputs = document.getElementById('evTimeInputs');
+      const endDateRow = document.getElementById('evEndDateRow');
+      const dateLabel = document.getElementById('evDateLabel');
       if (btn) {
         btn.classList.toggle('bg-[#D98B99]', isAllDay);
         btn.classList.toggle('text-white', isAllDay);
@@ -1221,6 +1232,64 @@
       }
       if (timeInputs) {
         timeInputs.classList.toggle('hidden', isAllDay);
+      }
+      if (endDateRow) {
+        endDateRow.classList.toggle('hidden', !isAllDay);
+      }
+      if (dateLabel) {
+        dateLabel.textContent = isAllDay ? '開始' : '日付';
+      }
+    }
+
+    function normalizeTimeText(raw) {
+      const cleaned = (raw || '').trim().replace(/[^\d:]/g, '');
+      if (!cleaned) return null;
+      let hh = 0, mm = 0;
+      if (cleaned.includes(':')) {
+        const [h, m] = cleaned.split(':');
+        hh = parseInt(h, 10);
+        mm = parseInt(m || '0', 10);
+      } else if (cleaned.length <= 2) {
+        hh = parseInt(cleaned, 10);
+        mm = 0;
+      } else if (cleaned.length === 3) {
+        hh = parseInt(cleaned.slice(0, 1), 10);
+        mm = parseInt(cleaned.slice(1), 10);
+      } else {
+        hh = parseInt(cleaned.slice(0, 2), 10);
+        mm = parseInt(cleaned.slice(2, 4), 10);
+      }
+      if (isNaN(hh) || isNaN(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+
+    function onStartTimeChange(val) {
+      if (!val) return;
+      document.getElementById('evStartText').value = val;
+      // 開始時刻から自動で1時間後を終了時刻にセット
+      const endVal = minutesToTime(timeToMinutes(val) + 60);
+      document.getElementById('evEnd').value = endVal;
+      document.getElementById('evEndText').value = endVal;
+    }
+
+    function onEndTimeChange(val) {
+      if (!val) return;
+      document.getElementById('evEndText').value = val;
+    }
+
+    function applyTimeTextInput(type) {
+      const inputId = type === 'start' ? 'evStartText' : 'evEndText';
+      const pickerId = type === 'start' ? 'evStart' : 'evEnd';
+      const raw = document.getElementById(inputId).value;
+      const formatted = normalizeTimeText(raw);
+      if (!formatted) {
+        document.getElementById(inputId).value = document.getElementById(pickerId).value;
+        return;
+      }
+      document.getElementById(inputId).value = formatted;
+      document.getElementById(pickerId).value = formatted;
+      if (type === 'start') {
+        onStartTimeChange(formatted);
       }
     }
 
@@ -1258,8 +1327,9 @@
       const title = document.getElementById('evTitle').value.trim();
       if (!title) return showToast('タイトルを入力してください');
       const startDate = document.getElementById('evDate').value;
+      const isAllDay = document.getElementById('evIsAllDay').checked;
       const rawEndDate = document.getElementById('evEndDate').value;
-      const endDate = (rawEndDate && rawEndDate >= startDate) ? rawEndDate : startDate;
+      const endDate = (isAllDay && rawEndDate && rawEndDate >= startDate) ? rawEndDate : startDate;
 
       const id = document.getElementById('evId').value;
       const payload = {
@@ -1269,7 +1339,7 @@
         isShared: document.getElementById('evShared').checked,
         isCountdown: document.getElementById('evCountdown').checked,
         isInbox: document.getElementById('evIsInbox').checked,
-        isAllDay: document.getElementById('evIsAllDay').checked,
+        isAllDay: isAllDay,
         date: startDate,
         endDate: endDate,
         startTime: document.getElementById('evStart').value,
