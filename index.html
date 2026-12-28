@@ -136,7 +136,10 @@
           <h2 id="dayTitle" class="text-sm font-bold"></h2>
           <p class="text-[11px] text-[#6B5D4F]">長押しで予定移動 ／ 空白長押しで追加 ／ 横スワイプで日切替</p>
         </div>
-        <button onclick="changeDay(1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+        <div class="flex items-center gap-1">
+          <button onclick="goTodayDay()" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F2ECE3] text-[#3D332B] hover:opacity-80">今日</button>
+          <button onclick="changeDay(1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -585,6 +588,11 @@
       renderMonthView();
     }
 
+    function goTodayDay() {
+      state.selectedDate = formatDate(TODAY);
+      renderDayView();
+    }
+
     function renderMonthView() {
       document.getElementById('monthTitle').textContent = `${state.viewYear}年 ${state.viewMonth + 1}月`;
       const grid = document.getElementById('calendarGrid');
@@ -905,8 +913,10 @@
         `;
 
         let startY = 0;
+        let startX = 0;
         let origTop = startMin;
         let dragging = false;
+        let moved = false;
         let holdTimer = null;
         const origStartTime = ev.startTime;
         const origEndTime = ev.endTime;
@@ -914,8 +924,10 @@
         block.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
           startY = e.clientY;
+          startX = e.clientX;
           origTop = startMin;
           dragging = false;
+          moved = false;
           holdTimer = setTimeout(() => {
             dragging = true;
             block.classList.add('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]');
@@ -926,8 +938,10 @@
 
         block.addEventListener('pointermove', (e) => {
           const dy = e.clientY - startY;
+          const dx = e.clientX - startX;
           if (!dragging) {
-            if (Math.abs(dy) > 8) {
+            if (Math.abs(dy) > 8 || Math.abs(dx) > 8) {
+              moved = true;
               clearTimeout(holdTimer);
               holdTimer = null;
             }
@@ -959,7 +973,7 @@
                 showToast('移動を取り消しました');
               });
             }
-          } else {
+          } else if (!moved) {
             openEventModal(ev);
           }
         });
@@ -968,6 +982,7 @@
           clearTimeout(holdTimer);
           holdTimer = null;
           dragging = false;
+          moved = true;
           block.classList.remove('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]');
         });
 
