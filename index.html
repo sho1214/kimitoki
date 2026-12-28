@@ -131,14 +131,13 @@
     <!-- ② 1日バーチカル・タイムラインビュー -->
     <section id="view-day" class="hidden space-y-3 px-1 sm:px-0">
       <div class="flex items-center justify-between bg-[#FFFDF9] px-3 py-2 rounded-2xl border border-[#EAE1D5] shadow-sm">
-        <button onclick="changeDay(-1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+        <button onclick="changeDay(-1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3] shrink-0"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
         <div class="text-center">
           <h2 id="dayTitle" class="text-sm font-bold"></h2>
-          <p class="text-[11px] text-[#6B5D4F]">長押しで予定移動 ／ 空白長押しで追加 ／ 横スワイプで日切替</p>
         </div>
-        <div class="flex items-center gap-1">
-          <button onclick="goTodayDay()" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F2ECE3] text-[#3D332B] hover:opacity-80">今日</button>
-          <button onclick="changeDay(1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3]"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+        <div class="flex items-center gap-1 shrink-0">
+          <button onclick="goTodayDay()" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F2ECE3] text-[#3D332B] hover:opacity-80 whitespace-nowrap shrink-0">今日</button>
+          <button onclick="changeDay(1)" class="p-1.5 rounded-full hover:bg-[#F2ECE3] shrink-0"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
         </div>
       </div>
 
@@ -173,12 +172,9 @@
 
     <!-- ③ 候補Inboxビュー -->
     <section id="view-inbox" class="hidden space-y-3 px-2 sm:px-0">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-base font-bold">行きたい所・やることリスト</h2>
-          <p class="text-xs text-[#6B5D4F]">日時未定の候補をメモしておき、決まったら日付を入れます</p>
-        </div>
-        <button onclick="openEventModal({ isInbox: true })" class="px-3 py-2 rounded-xl bg-[#D98B99] text-white text-xs font-bold shadow-sm">+ 候補を追加</button>
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-base font-bold truncate">行きたい所・やることリスト</h2>
+        <button onclick="openEventModal({ isInbox: true })" class="px-3 py-2 rounded-xl bg-[#D98B99] text-white text-xs font-bold shadow-sm whitespace-nowrap shrink-0">+ 候補を追加</button>
       </div>
       <div id="fullInboxList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
     </section>
@@ -350,11 +346,18 @@
       </div>
 
       <div id="evDateTimeFields" class="space-y-2">
-        <div class="flex items-center gap-2">
-          <input type="date" id="evDate" class="flex-1 px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-1 min-w-0">
+            <span class="text-[11px] font-bold text-[#6B5D4F] shrink-0">開始</span>
+            <input type="date" id="evDate" onchange="syncEndDateMin()" class="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
+          </div>
           <button type="button" id="btnToggleAllDay" onclick="toggleAllDayButton()" class="px-3 py-2 rounded-xl border border-[#EAE1D5] bg-[#FAF7F2] text-[#3D332B] text-xs font-bold shrink-0 transition">
             終日
           </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-bold text-[#6B5D4F] shrink-0">終了</span>
+          <input type="date" id="evEndDate" class="flex-1 min-w-0 px-2.5 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
         </div>
         <div id="evTimeInputs" class="grid grid-cols-3 gap-2">
           <input type="time" id="evStart" class="px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs" />
@@ -483,6 +486,35 @@
 
     function visibleEvents() {
       return state.events.filter(e => e.ownerUid === state.currentUser || e.isShared);
+    }
+
+    // 予定が指定日(dateStr)に該当するか判定（日付跨ぎ対応）
+    function isEventOnDate(ev, dateStr) {
+      if (!ev.date) return false;
+      const start = ev.date;
+      const end = (ev.endDate && ev.endDate >= start) ? ev.endDate : start;
+      return dateStr >= start && dateStr <= end;
+    }
+
+    // "YYYY-MM-DD" → "M/D"
+    function shortDate(dateStr) {
+      if (!dateStr) return '';
+      const [, m, d] = dateStr.split('-').map(Number);
+      return `${m}/${d}`;
+    }
+
+    // リスト表示用の日時ラベル
+    function formatEventRangeLabel(ev) {
+      const start = ev.date || '';
+      const end = (ev.endDate && ev.endDate >= start) ? ev.endDate : start;
+      const isMulti = end > start;
+      if (ev.isAllDay) {
+        return isMulti ? `終日（${shortDate(start)}〜${shortDate(end)}）` : '終日';
+      }
+      if (isMulti) {
+        return `${shortDate(start)} ${ev.startTime || ''} 〜 ${shortDate(end)} ${ev.endTime || ''}`;
+      }
+      return `${ev.startTime || ''} - ${ev.endTime || ''}`;
     }
 
     async function loadJapaneseHolidays() {
@@ -637,7 +669,7 @@
 
         cell.appendChild(headerRow);
 
-        const dayEvents = events.filter(e => e.date === dateStr);
+        const dayEvents = events.filter(e => isEventOnDate(e, dateStr));
         dayEvents.slice(0, 5).forEach(ev => {
           const bar = document.createElement('div');
           bar.className = 'w-full min-w-0 text-[10px] leading-[1.2] font-semibold event-text-dark px-1 py-[2px] rounded-[4px] truncate';
@@ -706,7 +738,7 @@
 
       const listEl = document.getElementById('dayListItems');
       const dayEvents = visibleEvents()
-        .filter(e => !e.isInbox && e.date === dateStr)
+        .filter(e => !e.isInbox && isEventOnDate(e, dateStr))
         .sort((a, b) => {
           if (Boolean(a.isAllDay) !== Boolean(b.isAllDay)) return a.isAllDay ? -1 : 1;
           return (a.startTime || '00:00').localeCompare(b.startTime || '00:00');
@@ -738,7 +770,7 @@
             ${ev.isShared ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#E8F3EA] text-[#3B8B4B] font-semibold shrink-0">共有</span>' : '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#FDEFF2] text-[#B85669] font-semibold shrink-0">個人</span>'}
             ${ev.imageData ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-[#FDF3E3] text-[#A66A26] font-semibold shrink-0">画像</span>' : ''}
           </div>
-          <div class="text-xs text-[#6B5D4F] mt-0.5">${ev.isAllDay ? '終日' : `${ev.startTime || ''} - ${ev.endTime || ''}`}${ev.memo ? ' ・ ' + ev.memo : ''}</div>
+          <div class="text-xs text-[#6B5D4F] mt-0.5">${formatEventRangeLabel(ev)}${ev.memo ? ' ・ ' + ev.memo : ''}</div>
         `;
 
         const chevron = document.createElement('span');
@@ -791,6 +823,7 @@
           ownerUid: state.currentUser,
           title: tpl.name,
           date: dateStr,
+          endDate: dateStr,
           startTime: tpl.startTime,
           endTime: tpl.endTime,
           isShared: true,
@@ -854,10 +887,14 @@
       }
 
       areaEl.innerHTML = '';
-      const allDayEvents = visibleEvents()
-        .filter(e => !e.isInbox && e.date === state.selectedDate && e.isAllDay);
-      const dayEvents = visibleEvents()
-        .filter(e => !e.isInbox && e.date === state.selectedDate && !e.isAllDay)
+      const targetEvents = visibleEvents().filter(e => !e.isInbox && isEventOnDate(e, state.selectedDate));
+      const allDayEvents = targetEvents.filter(e => {
+        if (e.isAllDay) return true;
+        const end = (e.endDate && e.endDate >= e.date) ? e.endDate : e.date;
+        return state.selectedDate > e.date && state.selectedDate < end; // 跨ぎの中日は終日扱い
+      });
+      const dayEvents = targetEvents
+        .filter(e => !allDayEvents.includes(e))
         .sort((a, b) => (a.startTime || '00:00').localeCompare(b.startTime || '00:00'));
 
       // タイムライン上部の「終日」予定エリアを描画
@@ -889,6 +926,7 @@
           const snapped = Math.floor(yPos / 30) * 30;
           openEventModal({
             date: state.selectedDate,
+            endDate: state.selectedDate,
             startTime: minutesToTime(snapped),
             endTime: minutesToTime(snapped + 60)
           });
@@ -898,9 +936,17 @@
       areaEl.onpointerleave = () => clearTimeout(blankTimer);
 
       dayEvents.forEach(ev => {
-        const startMin = timeToMinutes(ev.startTime || '09:00');
-        const endMin = Math.max(startMin + 30, timeToMinutes(ev.endTime || '10:00'));
-        const duration = endMin - startMin;
+        const startDate = ev.date;
+        const endDate = (ev.endDate && ev.endDate >= startDate) ? ev.endDate : startDate;
+        const isMulti = endDate > startDate;
+        const isStartDay = state.selectedDate === startDate;
+        const isEndDay = state.selectedDate === endDate;
+
+        const startMin = isStartDay ? timeToMinutes(ev.startTime || '09:00') : 0;
+        const endMin = isEndDay
+          ? Math.max(startMin + 30, timeToMinutes(ev.endTime || '10:00'))
+          : 24 * 60;
+        const duration = Math.max(30, endMin - startMin);
 
         const block = document.createElement('div');
         block.className = 'absolute left-1.5 right-1.5 rounded-xl px-2.5 py-1.5 event-text-dark shadow-sm cursor-pointer overflow-hidden flex flex-col justify-start';
@@ -909,7 +955,7 @@
         block.style.backgroundColor = getEventColor(ev);
         block.innerHTML = `
           <div class="text-xs font-bold truncate leading-tight">${ev.title}</div>
-          <div class="text-[10px] opacity-80 truncate">${ev.startTime || ''} - ${ev.endTime || ''}</div>
+          <div class="text-[10px] opacity-80 truncate">${formatEventRangeLabel(ev)}</div>
         `;
 
         let startY = 0;
@@ -928,12 +974,14 @@
           origTop = startMin;
           dragging = false;
           moved = false;
-          holdTimer = setTimeout(() => {
-            dragging = true;
-            block.classList.add('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]', 'touch-none');
-            block.setPointerCapture(e.pointerId);
-            if (navigator.vibrate) navigator.vibrate(25);
-          }, 550);
+          if (!isMulti) {
+            holdTimer = setTimeout(() => {
+              dragging = true;
+              block.classList.add('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]', 'touch-none');
+              block.setPointerCapture(e.pointerId);
+              if (navigator.vibrate) navigator.vibrate(25);
+            }, 550);
+          }
         });
 
         block.addEventListener('pointermove', (e) => {
@@ -1007,6 +1055,7 @@
             item.isInbox = false;
             item.isAllDay = false;
             item.date = state.selectedDate;
+            item.endDate = state.selectedDate;
             item.startTime = '10:00';
             item.endTime = '11:00';
             if (typeof window.syncSaveEventToCloud === 'function') window.syncSaveEventToCloud(item);
@@ -1103,9 +1152,21 @@
       document.getElementById('evImagePreviewWrap').classList.add('hidden');
     }
 
+    function syncEndDateMin() {
+      const startEl = document.getElementById('evDate');
+      const endEl = document.getElementById('evEndDate');
+      if (startEl && endEl && (!endEl.value || endEl.value < startEl.value)) {
+        endEl.value = startEl.value;
+      }
+      if (endEl && startEl) endEl.min = startEl.value;
+    }
+
     function openEventModal(preset = {}) {
       const modal = document.getElementById('eventModal');
       const isEdit = Boolean(preset.id);
+      const startVal = preset.date || state.selectedDate;
+      const endVal = (preset.endDate && preset.endDate >= startVal) ? preset.endDate : startVal;
+
       document.getElementById('eventModalTitle').textContent = isEdit ? '予定を編集' : '予定を追加';
       document.getElementById('evId').value = preset.id || '';
       document.getElementById('evTitle').value = preset.title || '';
@@ -1113,7 +1174,9 @@
       document.getElementById('evCountdown').checked = preset.isCountdown ?? false;
       document.getElementById('evIsInbox').checked = preset.isInbox ?? false;
       document.getElementById('evIsAllDay').checked = preset.isAllDay ?? false;
-      document.getElementById('evDate').value = preset.date || state.selectedDate;
+      document.getElementById('evDate').value = startVal;
+      document.getElementById('evEndDate').value = endVal;
+      document.getElementById('evEndDate').min = startVal;
       document.getElementById('evStart').value = preset.startTime || '10:00';
       document.getElementById('evEnd').value = preset.endTime || '11:00';
       document.getElementById('evMemo').value = preset.memo || '';
@@ -1194,6 +1257,10 @@
     function saveEvent() {
       const title = document.getElementById('evTitle').value.trim();
       if (!title) return showToast('タイトルを入力してください');
+      const startDate = document.getElementById('evDate').value;
+      const rawEndDate = document.getElementById('evEndDate').value;
+      const endDate = (rawEndDate && rawEndDate >= startDate) ? rawEndDate : startDate;
+
       const id = document.getElementById('evId').value;
       const payload = {
         id: id || 'ev_' + Date.now(),
@@ -1203,7 +1270,8 @@
         isCountdown: document.getElementById('evCountdown').checked,
         isInbox: document.getElementById('evIsInbox').checked,
         isAllDay: document.getElementById('evIsAllDay').checked,
-        date: document.getElementById('evDate').value,
+        date: startDate,
+        endDate: endDate,
         startTime: document.getElementById('evStart').value,
         endTime: document.getElementById('evEnd').value,
         color: document.getElementById('evColor').value,
@@ -1257,9 +1325,9 @@
     // LINE共有・JSONバックアップ
     // =========================================================
     function openLineShare() {
-      const events = visibleEvents().filter(e => e.date === state.selectedDate && !e.isInbox);
+      const events = visibleEvents().filter(e => !e.isInbox && isEventOnDate(e, state.selectedDate));
       const lines = events.length
-        ? events.map(e => `・${e.isAllDay ? '終日' : (e.startTime || '')} ${e.title}`).join('\n')
+        ? events.map(e => `・${formatEventRangeLabel(e)} ${e.title}`).join('\n')
         : '予定はありません';
       const text = `【きみとき】${state.selectedDate}の予定\n${lines}`;
       window.open(`https://line.me/R/msg/text/?${encodeURIComponent(text)}`, '_blank');
