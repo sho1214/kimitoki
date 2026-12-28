@@ -124,8 +124,6 @@
         </div>
         <div id="calendarGrid" class="grid grid-cols-7"></div>
       </div>
-
-      <p class="text-[11px] text-[#6B5D4F] text-center">日付をタップでその日の予定リスト ／ 横スワイプで月切替</p>
     </section>
 
     <!-- ② 1日バーチカル・タイムラインビュー -->
@@ -174,9 +172,13 @@
     <section id="view-inbox" class="hidden space-y-3 px-2 sm:px-0">
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-base font-bold truncate">行きたい所・やることリスト</h2>
-        <button onclick="openEventModal({ isInbox: true })" class="px-3 py-2 rounded-xl bg-[#D98B99] text-white text-xs font-bold shadow-sm whitespace-nowrap shrink-0">+ 候補を追加</button>
       </div>
       <div id="fullInboxList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      <!-- フローティング追加ボタン -->
+      <button onclick="openEventModal({ isInbox: true })" class="fixed bottom-20 right-4 z-20 px-4 py-3 rounded-full bg-[#D98B99] text-white text-xs font-bold shadow-lg flex items-center gap-1.5 hover:opacity-90 active:scale-95 transition whitespace-nowrap">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>候補を追加</span>
+      </button>
     </section>
 
     <!-- ④ 設定・シフトマスタ・バックアップ -->
@@ -281,7 +283,7 @@
   </main>
 
   <!-- ボトムナビゲーション -->
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-[#FFFDF9]/95 backdrop-blur-sm border-t border-[#EAE1D5] flex justify-around py-2 px-2">
+  <nav id="bottomNav" class="fixed bottom-0 inset-x-0 z-30 bg-[#FFFDF9]/95 backdrop-blur-sm border-t border-[#EAE1D5] flex justify-around py-2 px-2">
     <button onclick="switchTab('month')" data-tab="month" class="nav-btn flex flex-col items-center gap-0.5 text-[11px] font-semibold px-3 py-1 rounded-xl">
       <i data-lucide="calendar-days" class="w-5 h-5"></i><span>月</span>
     </button>
@@ -389,7 +391,7 @@
 
       <textarea id="evMemo" rows="2" placeholder="メモ・場所・URLなど" class="w-full px-3 py-2 rounded-xl bg-[#FAF7F2] border border-[#EAE1D5] text-xs focus:outline-none focus:border-[#D98B99]"></textarea>
 
-      <!-- 画像添付エリア（自動で軽量リサイズして保存） -->
+      <!-- 画像添付エリア（自動で軽量リサイズして保存・タップで拡大） -->
       <div class="space-y-2 bg-[#FAF7F2] px-3 py-2.5 rounded-xl border border-[#EAE1D5]">
         <div class="flex items-center justify-between">
           <span class="text-xs font-semibold flex items-center gap-1.5">
@@ -402,7 +404,7 @@
           </label>
         </div>
         <div id="evImagePreviewWrap" class="hidden relative">
-          <img id="evImagePreview" src="" alt="添付画像" class="w-full max-h-48 object-contain rounded-lg border border-[#EAE1D5] bg-white" />
+          <img id="evImagePreview" src="" alt="添付画像" onclick="openImageZoom()" class="w-full max-h-48 object-contain rounded-lg border border-[#EAE1D5] bg-white cursor-zoom-in" title="タップで拡大" />
           <button type="button" onclick="clearEventImage()" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/60 text-white text-xs font-bold flex items-center justify-center">×</button>
         </div>
       </div>
@@ -428,6 +430,12 @@
       </div>
       <button onclick="saveShiftTemplate()" class="w-full py-2.5 rounded-xl bg-[#D98B99] text-white text-xs font-bold">追加する</button>
     </div>
+  </div>
+
+  <!-- 画像拡大表示モーダル（ライトボックス） -->
+  <div id="imageZoomModal" class="hidden fixed inset-0 z-[60] bg-black/85 flex items-center justify-center p-4" onclick="closeImageZoom()">
+    <button type="button" onclick="closeImageZoom()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/20 text-white text-lg font-bold flex items-center justify-center hover:bg-white/30">×</button>
+    <img id="imageZoomTarget" src="" alt="拡大画像" class="max-w-full max-h-[90dvh] object-contain rounded-lg shadow-2xl" onclick="event.stopPropagation()" />
   </div>
 
   <!-- トースト通知（Undoボタン対応） -->
@@ -643,7 +651,7 @@
       const events = visibleEvents().filter(e => !e.isInbox);
 
       for (let i = 0; i < firstDay; i++) {
-        grid.innerHTML += `<div class="min-w-0 min-h-[96px] sm:min-h-[108px] bg-[#FAF7F2]/60 border-b border-r border-[#F0E8DC]"></div>`;
+        grid.innerHTML += `<div class="min-w-0 min-h-[82px] sm:min-h-[96px] bg-[#FAF7F2]/60 border-b border-r border-[#F0E8DC]"></div>`;
       }
 
       for (let day = 1; day <= daysInMonth; day++) {
@@ -651,7 +659,7 @@
         const holidayName = state.holidays[dateStr] || '';
         const dayOfWeek = new Date(state.viewYear, state.viewMonth, day).getDay();
         const cell = document.createElement('div');
-        cell.className = 'min-w-0 min-h-[96px] sm:min-h-[108px] px-0.5 py-1 border-b border-r border-[#F0E8DC] cursor-pointer hover:bg-[#FAF5EE] transition flex flex-col gap-0.5 overflow-hidden';
+        cell.className = 'min-w-0 min-h-[82px] sm:min-h-[96px] px-0.5 py-1 border-b border-r border-[#F0E8DC] cursor-pointer hover:bg-[#FAF5EE] transition flex flex-col gap-0.5 overflow-hidden';
 
         const headerRow = document.createElement('div');
         headerRow.className = 'flex items-center gap-0.5 min-w-0 px-0.5';
@@ -802,6 +810,9 @@
     function toggleShiftMode() {
       state.shiftMode = !state.shiftMode;
       document.getElementById('shiftPalette').classList.toggle('hidden', !state.shiftMode);
+      document.getElementById('bottomNav').classList.toggle('hidden', state.shiftMode);
+      document.body.classList.toggle('pb-20', !state.shiftMode);
+      document.body.classList.toggle('pb-2', state.shiftMode);
       const btn = document.getElementById('btnShiftMode');
       btn.classList.toggle('bg-[#D98B99]', state.shiftMode);
       btn.classList.toggle('text-white', state.shiftMode);
@@ -1162,6 +1173,17 @@
       currentModalImageUrl = '';
       document.getElementById('evImagePreview').src = '';
       document.getElementById('evImagePreviewWrap').classList.add('hidden');
+    }
+
+    function openImageZoom() {
+      const src = document.getElementById('evImagePreview').src;
+      if (!src) return;
+      document.getElementById('imageZoomTarget').src = src;
+      document.getElementById('imageZoomModal').classList.remove('hidden');
+    }
+
+    function closeImageZoom() {
+      document.getElementById('imageZoomModal').classList.add('hidden');
     }
 
     function syncEndDateMin() {
