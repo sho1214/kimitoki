@@ -903,7 +903,7 @@
         const duration = endMin - startMin;
 
         const block = document.createElement('div');
-        block.className = 'absolute left-1.5 right-1.5 rounded-xl px-2.5 py-1.5 event-text-dark shadow-sm cursor-pointer overflow-hidden flex flex-col justify-start touch-none';
+        block.className = 'absolute left-1.5 right-1.5 rounded-xl px-2.5 py-1.5 event-text-dark shadow-sm cursor-pointer overflow-hidden flex flex-col justify-start';
         block.style.top = `${startMin}px`;
         block.style.height = `${duration}px`;
         block.style.backgroundColor = getEventColor(ev);
@@ -930,7 +930,7 @@
           moved = false;
           holdTimer = setTimeout(() => {
             dragging = true;
-            block.classList.add('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]');
+            block.classList.add('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]', 'touch-none');
             block.setPointerCapture(e.pointerId);
             if (navigator.vibrate) navigator.vibrate(25);
           }, 550);
@@ -947,6 +947,7 @@
             }
             return;
           }
+          e.preventDefault();
           const nextTop = Math.max(0, Math.min(24 * 60 - duration, Math.round((origTop + dy) / 15) * 15));
           block.style.top = `${nextTop}px`;
         });
@@ -956,7 +957,7 @@
           holdTimer = null;
           if (dragging) {
             dragging = false;
-            block.classList.remove('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]');
+            block.classList.remove('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]', 'touch-none');
             const newStart = parseInt(block.style.top, 10);
             const newStartTime = minutesToTime(newStart);
             const newEndTime = minutesToTime(newStart + duration);
@@ -983,7 +984,7 @@
           holdTimer = null;
           dragging = false;
           moved = true;
-          block.classList.remove('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]');
+          block.classList.remove('ring-2', 'ring-white', 'opacity-90', 'z-20', 'scale-[1.02]', 'touch-none');
         });
 
         areaEl.appendChild(block);
